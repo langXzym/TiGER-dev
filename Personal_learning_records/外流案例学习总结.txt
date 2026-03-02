@@ -1,0 +1,370 @@
+- 读取几何并创建包围盒
+readGeometry()；createBox()；mergeGeometries()；
+/**
+ * @brief 读取几何到内存中
+ *
+ * 该函数从指定的文件中读取几何数据，并将其加载到内存中的几何对象中。
+ * 支持的文件格式包括 stp, igs, step, iges, sat, brep, x_t 等。
+ *
+ * @param[in] filename 读入文件名，支持多种几何文件格式。
+ * @param[out] geometry 加载后的几何数据对象。
+ * @param[in] args 读取几何时使用的参数，可以包含解析精度、坐标变换等设置。
+ **/
+
+Tiger_API void readGeometry(const std::string& filename, TiGER::Geometry& geometry, const readModelParameters& args);
+
+/**
+ * @brief 创建包围盒
+ *
+ * 该函数根据给定的中心点和尺寸创建一个包围盒（立方体），可用于计算几何物体的边界。
+ *
+ * @param[in] center 中心点坐标。
+ * @param[in] dimensions 包围盒的尺寸（长、宽、高）。
+ * @return Geometry 创建的包围盒对象。
+ **/
+Tiger_API Geometry createBox(const std::array<double, 3> &center, const std::array<double, 3> &dimensions);
+
+/**
+ * @brief 合并两个几何对象
+ *
+ * 该函数将两个几何对象合并为一个新的几何对象，适用于处理复杂的几何形状组合。
+ *
+ * @param[in] geom1 第一个几何对象。
+ * @param[in] geom2 第二个几何对象。
+ * @return Geometry 合并后的几何对象。
+ **/
+Tiger_API Geometry mergeGeometries(const Geometry& geom1, const Geometry& geom2);
+
+- 生成STL表面网
+
+/**
+ * @brief 生成STL
+ *
+ * 该函数将输入的几何对象进行离散化，生成STL格式的网格数据（主要是面网格），
+ * 用于后续的网格生成或可视化。
+ *
+ * @param[in] geometry 几何文件，包含需要离散化的几何对象。
+ * @param[out] surfaceOut 生成的STL面网格。
+ * @param[in] arg_stl 离散化的相关参数，如网格尺寸、精度等。
+ **/
+Tiger_API void tessellateGeometry(TiGER::Geometry &geometry, TiGER::SurfaceMesh &surfaceOut,
+
+                               TiGER::generateStlParameters& arg_stl);
+
+- 生成尺寸场：尺寸场是一个空间函数f(x,y,z)，用于推荐算法在此处生成的网格大小。
+
+定义：
+/**
+ * @brief 初始化背景网格尺寸场
+ * @param[in] args 背景网格参数配置
+ * @return 初始化完成后的尺寸场指针
+ */
+Tiger_API Handler initBackGroundMeshObject(const BackGroundParameters &args);
+
+使用：
+args.bgArgs.setsizef_backgrondmesh(tempStl);    
+
+// 初始化背景网格对象，用于后续查询空间各点的期望网格尺寸
+auto bkgmPointer = TiGER::SizingFunc::initBackGroundMeshObject(args.bgArgs);
+
+TiGER::SizingFunction size_field = [&](const double& x, const double& y, const double& z) {
+        return bkgmPointer->getsize(x, y, z);
+};
+
+尺寸场的主要作用是计算空间中每个点的“期望网格大小”。它通常基于两个核心物理指标：
+曲率敏感度（Curvature）：几何越弯曲的地方，网格要越细。
+狭缝接近度（Proximity）：两个几何面靠得越近的地方，网格要越细。
+为什么用 tempStl？
+物体表面（tempStl）：是我们需要精细刻画的对象，它是“数据源”。
+包围盒（bbox）：只是为了给流体提供一个容器。
+它的尺寸通常由全局参数 hmax（最大尺寸）直接控制，不需要通过复杂的背景网格插值来动态计算。
+
+- 各向同性面网络：曲线离散化
+
+/**
+ * @brief 根据尺寸场离散曲线
+ * @param[in] curve 几何曲线对象，一条首尾相连的几何曲线。`GeometryCurve`为非公开曲线结构
+ * @param[in] sizefield 尺寸场，用于控制离散化网格的大小
+ * @param[in] args 样条曲线的参数设置
+ * @param[out] segments 存储离散化后的网格数据
+ * @note 根据尺寸场离散单条几何曲线，主要作用是将曲线 `curve`
+ * 离散化为网格，通过尺寸函数控制网格的大小，并将结果返回到 `segments` 结构中
+ */
+Tiger_API void PCurve_LGrid_Legacy(const std::shared_ptr<TiGER::GeometryCurve> curve,
+                             const SizingFunction &sizefield,
+                             const TiGER::CurveParameters &args,
+                             TiGER::LineMesh &segments);
+
+- 各向同性表面网格生成
+
+/**
+ * @brief 使用 AFT 方法将单一曲面离散化以生成三角形网格
+ * @param[in] surface 几何曲面对象，表示需要离散化的目标曲面。`GeometrySurface`为非公开曲面结构
+ * @param[in] boundary_segments
+ * 曲面边界的线网格，用于定义曲面的边界条件，但在这里线网格的边界条件可以为空
+ * @param[in] iso_args 控制离散化的各向同性参数
+ * @param[in] sizefield 尺寸控制字段，用于确定网格的大小和分布
+ * @param[out] output_mesh 存放离散后的面网格数据
+ * @note 该函数使用高级离散化算法（如 AFT
+ * 方法），根据输入的表面、边界条件和尺寸控制字段生成高质量的三角形网格
+ */
+Tiger_API void PSurf_TGrid_AFT(std::shared_ptr<GeometrySurface> &surface,
+                                 const std::vector<LineMesh> &boundary_segments,
+                                 const IsotropicSurfaceParametersTri &iso_args,
+                                 const SizingFunction &sizefield,
+                                 SurfaceMesh &output_mesh);
+
+使用：
+std::vector<TiGER::LineMesh> boundary;
+for (const auto& surfaceCurveid : geometry.topo_surf_to_curves_[surfaceId]) {
+    boundary.push_back(linemesh[surfaceCurveid]);
+}
+isoArgs.setgrid2d_OutputInformation(true);
+TiGER::discretize_surface::PSurf_TGrid_AFT(geometry.surfaces_[surfaceId],
+    boundary,
+    isoArgs,
+    size_field,
+    local_surface_mesh[surfaceId]);
+
+- 表面网格合并与单元法向调整、块标记
+
+/**
+ * @brief 重置网格面片方向并更新块标记
+ * @param[in] pList 顶点坐标列表
+ * @param[in, out] fList
+ * 面片索引列表，如果为三角形四边形的混合网格，对于三角形列表的第四列将会被填充为-1
+ * @param[out] marks 输出的面片所属块标记列表
+ * @param[in] isOut 设置法向是否朝外
+ * @warning 非流形边会被忽略但处理会继续执行
+ */
+Tiger_API void resetOrientations(const std::vector<std::vector<double>> &pList,
+                                 std::vector<std::vector<int>> &fList,
+                                 std::vector<int> &marks, bool isOut = false);
+
+/**
+ * @brief 合并多个表面网格到目标网格
+ * @param[in] input 输入面网格集合
+ * @param[out] output 合并后的面网格
+ * @param inheritAttributes 是否继承输入网格属性（默认false）
+ */
+Tiger_API void mergeMesh(const std::vector<TiGER::SurfaceMesh> &input,
+                         TiGER::SurfaceMesh &output,
+                         bool inheritAttributes = false);
+                                 
+使用：
+TiGER::mergeMesh(local_surface_mesh, global_surface_mesh);// 维护了索引关系
+
+int mesh_point_num = global_surface_mesh.coords.size();
+int mesh_tri_num = global_surface_mesh.tris.size();
+std::vector<std::vector<double>> point_list(mesh_point_num);
+std::vector<std::vector<int>> facet_list(mesh_tri_num);
+std::vector<int> blockMark;
+// 填充点坐标
+for (int i = 0; i < mesh_point_num; i++) {
+    point_list[i].push_back(global_surface_mesh.coords[i][0]);
+    point_list[i].push_back(global_surface_mesh.coords[i][1]);
+    point_list[i].push_back(global_surface_mesh.coords[i][2]);
+}
+// 填充三角形面片
+for (int i = 0; i < mesh_tri_num; i++) {
+    facet_list[i].push_back(global_surface_mesh.tris[i][0]);
+    facet_list[i].push_back(global_surface_mesh.tris[i][1]);
+    facet_list[i].push_back(global_surface_mesh.tris[i][2]);
+}
+// 调用 TiGER::resetOrientations 函数
+std::cout << "\n========== STAGE 6: Reset Surface Orientations ==========" << std::endl;
+TiGER::resetOrientations(point_list, facet_list, blockMark);
+
+- 边界条件设置
+有3种边界条件：WALL, SYMM, FAR_FIELD。
+std::map<std::string, TiGER::BoundaryCondition> mp = {
+    {"WALL",      TiGER::Wall    },// 实体边界
+    {"SYMM",      TiGER::Symmetry},// 对称边界
+    {"FAR_FIELD", TiGER::Farfield},// 远场
+};
+使用：
+for (BC bc : args.bcInfo.vecBC) {
+    for (int i : bc.faceIDs) {
+        if (bc.type == "Fin" || bc.type == "SYMM") {
+            continue;
+        }
+        // 将实体 ID 添加到边界条件映射中
+        global_surface_mesh.bc.add_entity_to_boundary(i, mp[bc.type], bc.name);
+    }
+}
+
+此处有一个重要的问题，放在文末.
+
+
+- 生成边界层（附面体）网格
+
+使用 ALM (Advancing Layers Method) 从表面网格向内/外各向异性生长生成棱柱网格
+
+定义：
+/**
+ * @brief 生成以棱柱体为主、含少量过渡单元（四面体和金字塔）的混合网格
+ * @param[in] boundary_mesh 输入表面网格，包含：
+ * - 顶点坐标 `surface_mesh.coords`
+ * - 拓扑连接关系 `surface_mesh.tris`
+ * - 区域ID信息 `surface_mesh.regions`
+ * @param[in] surfaces 表示对称平面的几何表面，此列表中的每个表面对应于在 `args`
+ * 中的相同位置指定的对称平面
+ * @param[in] args 边界层生成控制参数
+ * @param[out] vol_mesh 输出体网格，包含：
+ * - 棱柱单元 `prisms`
+ * - 少量四面体单元 `tetras`
+ * - 金字塔过渡单元 `pyramids`
+ * @param[out] out_boundary_mesh
+ * 输出边界层的表面网格，这个表面网格不包含最顶层的三角形网格，有最底层三棱柱的底面三角形网格（以及四边形网格，如果有对称面不长边界层的话）
+ * @param[out] tris_boundary_mesh
+ * 输出边界层最顶层的三角形网格，但是由于这里的网格可能高度会根据尺寸变化，所以高低并不一致，如果需要使用，需要处理这些边界层的高度差
+ * @param[out] tris_boundary_point_l2g 从 `tris_boundary_mesh` 中的局部点映射到全局点
+ * @note 生成具有少量过渡元素（包括四面体和金字塔）的棱柱网格
+ */
+Tiger_API void PGrid_ALM(
+    const SurfaceMesh &boundary_mesh,
+    const std::vector<std::shared_ptr<TiGER::GeometrySurface>> &surfaces,
+    const BoundaryLayerParameters &args,
+    VolumeMesh &vol_mesh,
+    SurfaceMesh &out_boundary_mesh,
+    SurfaceMesh &tris_boundary_mesh,
+    std::vector<int> &tris_boundary_point_l2g);
+
+使用：
+TiGER::VolumeMesh prismvmesh;// 输出体网格
+TiGER::SurfaceMesh out_boundary_mesh;// 输出边界层表面网格
+TiGER::SurfaceMesh tris_boundary_mesh;// 输出边界层最顶层三角形网格
+std::vector<int> tris_boundary_point_l2g;// 从局部点映射到全局点
+
+TiGER::ptgrid_alm::PGrid_ALM(global_surface_mesh,
+    geometry.surfaces_,
+    args.bdryArgs,
+    prismvmesh,
+    out_boundary_mesh,
+    tris_boundary_mesh,
+    tris_boundary_point_l2g);
+
+此处有一个问题，放在文末。
+
+- 体网格生成
+/**
+ * @brief 生成四面体网格
+ * @param[in] surface_mesh 输入的面网格（全三角形网格）
+ * @param[in] args 输入的控制参数
+ * @param[out] volume_mesh 输出的四面体网格
+ * @param[in] func 尺寸场
+ * @note 基于Delaunay三角剖分算法生成符合几何边界的四面体网格​
+ */
+Tiger_API void TetGrid_DT(const SurfaceMesh &surface_mesh,
+                                 const TetrahedraParameters &args,
+                                 VolumeMesh &volume_mesh,
+                                 const SizingFunction &func);
+
+使用：
+TiGER::tetrahedral_mesh::TetGrid_DT(tris_boundary_mesh,
+    args.tetArgs,
+    tetvmesh,
+    size_field);
+此处有一个问题，放在文末。
+
+- 合并网格并输出
+
+TiGER::VolumeMesh globalvmesh;
+TiGER::mergeMesh({ prismvmesh, tetvmesh }, globalvmesh);
+
+TiGER::writeMesh("output_stage10_final_volume_mesh.vtk", globalvmesh);
+
+std::string cgns_path = dirName + "/" + fileName + "_CGNS.cgns";
+writeCGNS(cgns_path, global_surface_mesh, globalvmesh);
+
+
+- 问题&解答
+
+- Q：在生成附面体网格前，设置边界条件时。
+global_surface_mesh是通过readGeomrty-->geometry_nobbox-->geometry-->local_surface_mesh产生，
+而在设置边界条件（由配置文件决定）时，global_surface_mesh中的面ID信息依然能和配置文件中保持一致，这是能够被保证的吗？
+
+A：
+这是一个非常深刻的问题。简单来说，这个一致性是由 “ID 透传（Passthrough）机制” 保证的，但它并不是某种魔法，而是一系列底层约定的结果。
+
+为了让你放心，我们来拆解一下 ID 是如何在这条流水线上“保命”的：
+
+1. 几何读取阶段：STEP 文件的稳定性
+当 readGeometry 读取 STEP 文件到 geometry_nobbox 时，CAD 内核（如 OpenCASCADE）会按照文件中的拓扑顺序对面进行编号（0, 1, 2...）。只要 STEP 文件内容不变，读取出来的 Face 0 永远是那个翼面，Face 1 永远是那个机身。
+
+配置文件的来源： 你的 configure.txt 里的 Face ID 通常是事先通过几何查看工具（或者上一次运行的输出日志）确认好的。所以，起点是一致的。
+2. 几何合并阶段：追加原则
+执行 TiGER::mergeGeometries(geometry_nobbox, bbox) 时，TiGER 的逻辑是将 bbox 的面 追加 到原有几何的后面：
+
+假设模型有 100 个面（ID 0~99）。
+bbox 产生的 6 个面会被分配为 ID 100~105。
+结果： 原有模型的面 ID（0~99）物理意义没有改变，位置也没有偏移。
+3. 面网格生成阶段：Region 属性的植入
+在 Stage 4 的循环中：
+
+PSurf_TGrid_AFT 算法在生成 local_surface_mesh[surfaceId] 时，会自动给其中的每一个三角形面片打上一个标签：regions = surfaceId。
+
+这就相当于在每个小三角形的额头上刻上了它“生母”的 ID。
+4. 合并与方向清理：属性跟随
+mergeMesh： 它把散落在各个 local_surface_mesh 里的三角形收集到一个大桶 global_surface_mesh 里。在收集的过程中，它会把那些刻在三角形额头上的 regions 标签一并带走。
+resetOrientations： 正如我们之前讨论的，它只改变三角形顶点的 绕行顺序（把 1-2-3 改成 3-2-1），但它 不会重新排列 三角形在底层数组里的顺序。
+你在代码 test_aerodynamic.cpp:512-516 中通过循环更新了 tris，只要你没有对 regions 数组进行重新排序或清空，那个三角形依然记得自己属于哪个面。
+5. 设置 BC：逻辑绑定
+在 Stage 7：
+
+这里的 i 是来自配置文件的 Face ID。这行代码的本质含义是：“告诉网格对象，凡是 regions 标签等于 i 的三角形，都属于这个边界条件。”
+
+总结：谁在保证一致性？
+TiGER 内核保证： 在从几何面生成三角形时，正确填写 regions 字段；在合并网格时，保留 regions 字段。
+你的代码保证： 在 resetOrientations 之后，没有打乱三角形的索引顺序，使得 tris[k] 依然对应 regions[k]。
+外部因素保证： 你的 configure.txt 里的 ID 是基于同一个 STEP 文件定义的。
+潜在的风险点（提醒）：
+如果有一天你更换了 CAD 预处理器，或者对 STEP 文件进行了拓扑修改（例如在 CAD 软件里缝合了两个面），那么 STEP 内部的面 ID 会全部被打乱。这时候，你就必须重新对照几何更新 configure.txt。
+
+一句话结论： 在目前的 TiGER 工作流中，只要 STEP 文件和配置文件的对应关系是手动校对过的，后端生成的 Region ID 链条是闭环且稳定 的。
+
+
+- Q：在附面体网格生成后，
+out_boundary_mesh.bc = global_surface_mesh.bc;的作用是什么？   
+
+- Q：此处生成体网格时，传入的参数是tris_boundary_mesh，这些顶层的三角网格完全覆盖了边界的表面吗，附面体网格里不是还有out_boundary_mesh,，他们的结构到底是？
+
+这是一个非常关键的拓扑结构问题。为了理解 tris_boundary_mesh 和 out_boundary_mesh 的关系，我们可以把附面层（Prism Layer）想象成一件 衣服：
+
+1. 结构拆解：附面层的“两层皮”
+当程序执行 PGrid_ALM（Stage 8）生成附面层时，它实际上将整个计算域空间划分成了两部分。
+
+out_boundary_mesh（内层皮/底面）：
+
+它紧贴着你的 几何表面（Wall）。
+它的拓扑结构和原始的 global_surface_mesh 基本一致。
+作用： 作为最终整个流场的最内侧边界（即物理墙面）。
+tris_boundary_mesh（外层皮/顶面）：
+
+它是附面层向流场内部生长结束后的那个 终止面。
+关键点： 它不仅包含附面层长出来的“盖子”，还包含了那些 不长附面层的面（如远场 Far-field、对称面 Symmetry）。
+作用： 它形成了一个 完全封闭、水密（Water-tight） 的空腔。这个空腔的内部就是剩下的、需要填充四面体（Tetrahedra）的流场空间。
+2. 为什么 TetGrid_DT 只传 tris_boundary_mesh？
+附面层网格（prismvmesh）已经填满了“几何表面”到“附面层顶面”之间的缝隙。
+
+此时，剩下的流场空间就像一个被 tris_boundary_mesh 包围起来的“山洞”。
+
+TetGrid_DT 的任务就是在这个“山洞”里填满四面体。
+因此，它只需要知道这个“山洞”的内壁（即 tris_boundary_mesh）长什么样，而不需要关心更外层的几何表面（out_boundary_mesh）。
+3. 三者的空间关系（从内到外）
+如果我们从飞机表面向远场看，结构是这样的：
+
+几何表面（墙） → 这里是 out_boundary_mesh。
+附面层空间 → 这里填满了三棱柱单元 prismvmesh。
+附面层结束面 → 这里是 tris_boundary_mesh（四面体网格的起点）。
+核心流场空间 → 这里填满了四面体单元 tetvmesh。
+远场/包围盒 → 这里也是 tris_boundary_mesh 的一部分。
+
+4. 结构示意图
+总结
+完全覆盖吗？ 是的。tris_boundary_mesh 在拓扑上必须是封闭的，它代表了四面体算法必须遵守的“硬边界”。它完全覆盖了核心流场的边界。
+为什么还有 out_boundary_mesh？ 因为最后输出 CGNS 时，我们需要给求解器提供物理墙面的信息，而物理墙面的节点坐标可能在 ALM 过程中因为平滑算法微调过，所以必须单独接出 out_boundary_mesh 作为最准确的墙面描述。
+这也是为什么在 Stage 10 中，我们需要执行 mergeMesh({ prismvmesh, tetvmesh }, ...)，将这两种不同类型的体积网格（三棱柱和四面体）真正缝合在一起的原因。
+
+- 其他
+各向异性表面网格生成的疑惑。

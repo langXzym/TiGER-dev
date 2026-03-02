@@ -234,16 +234,16 @@ void classify_boundary_point(const TiGER::SurfaceMesh &mesh,
                 up_or_down = 1;
             }
             double tolerance = 1;
-            if (std::fabs(y - ymin) < tolerance) {
+            if (std::fabs(y - ymin) < tolerance) {//允许在ymin上拓展
                 is_boundary_point[0][up_or_down][i] = true;
             }
-            if (std::fabs(x - xmax) < tolerance) {
+            if (std::fabs(x - xmax) < tolerance) {//允许在xmax上拓展
                 is_boundary_point[1][up_or_down][i] = true;
             }
-            if (std::fabs(y - ymax) < tolerance) {
+            if (std::fabs(y - ymax) < tolerance) {//允许在ymax上拓展
                 is_boundary_point[2][up_or_down][i] = true;
             }
-            if (std::fabs(x - xmin) < tolerance) {
+            if (std::fabs(x - xmin) < tolerance) {//允许在xmin上拓展
                 is_boundary_point[3][up_or_down][i] = true;
             }
         }
@@ -589,6 +589,7 @@ void add_symmetry_surface(TiGER::SurfaceMesh &mesh,
                           const bool move_to_zero)
 {
     double xmin, xmax, ymin, ymax, zmin, zmax;
+    
     xmin = ymin = zmin = std::numeric_limits<double>::max();
     xmax = ymax = zmax = std::numeric_limits<double>::lowest();
     for (int i = 0; i < mesh.coords.size(); i++) {
@@ -643,6 +644,7 @@ void add_symmetry_surface(TiGER::SurfaceMesh &mesh,
         mesh.coords.emplace_back(mesh_y0.coords[i]);
     }
     for (int i = 0; i < mesh_y0.tris.size(); i++) {
+        //实现细节：ID对齐
         std::array<int, 3> newtris = {tempid + mesh_y0.tris[i][0],
                                       tempid + mesh_y0.tris[i][1],
                                       tempid + mesh_y0.tris[i][2]};
@@ -655,6 +657,7 @@ void add_symmetry_surface(TiGER::SurfaceMesh &mesh,
         }
     }
     int origin_tris_size = mesh.regions.size();
+    //实现细节：新增的三角片均标记所属片，所属片ID为maxfaceid+1
     for (int i = origin_tris_size; i < mesh.tris.size(); i++) {
         mesh.regions.emplace_back(maxfaceid + 1);
     }
@@ -1172,6 +1175,7 @@ void loadParametersFromYAML(const std::string &filename, Args_ship &args)
             {{shipLoaded->bbox.p0[0], shipLoaded->bbox.p0[1], shipLoaded->bbox.p0[2]},
              {shipLoaded->bbox.p1[0], shipLoaded->bbox.p1[1], shipLoaded->bbox.p1[2]}}
         };
+
         args.maxsize = shipLoaded->global.hmax;
         args.number_of_layer = shipLoaded->blConfig.layerNumber;
         args.step_length_layer = shipLoaded->blConfig.firstLayerLength;
@@ -1189,6 +1193,7 @@ void loadParametersFromYAML(const std::string &filename, Args_ship &args)
             args_tri.setsizef_sizing_value(triSource.size);
             args_tri.setsizef_beta(triSource.growthRatio);
             auto triPointer = TiGER::SizingFunc::initSource(args_tri);
+            //尺寸场载入
             TiGER::SizingFunc::addSizingHandler(triPointer, args.sizingmanager);
 
             // TiGER::size_field::addTriangleSource(tri, args_tri, args.sizingmanager);
@@ -1210,11 +1215,35 @@ void loadParametersFromYAML(const std::string &filename, Args_ship &args)
             args_cub.setsizef_sizing_value(cubicSource.size);
             args_cub.setsizef_beta(cubicSource.growthRatio);
             auto cubicPointer = TiGER::SizingFunc::initSource(args_cub);
+            //尺寸场载入
             TiGER::SizingFunc::addSizingHandler(cubicPointer, args.sizingmanager);
             // TiGER::size_field::addCubicSource(cub, args_cub, args.sizingmanager);
         }
 
+        // for (const auto &pointSource : shipLoaded->sourceConfig.pointSources) {
+        //     std::array<double, 3> pt = {pointSource.point[0], pointSource.point[1], pointSource.point[2]};
+        //     TiGER::PointSourceParameters args_pt;
+        //     args_pt.setsizef_xyz(pt);
+        //     args_pt.setsizef_sizing_value(pointSource.size);
+        //     args_pt.setsizef_beta(pointSource.growthRatio);
+        //     auto pointPointer = TiGER::SizingFunc::initSource(args_pt);
+        //     TiGER::SizingFunc::addSizingHandler(pointPointer, args.sizingmanager);
+        // }
+
+        // for (const auto &lineSource : shipLoaded->sourceConfig.lineSources) {
+        //     std::array<std::array<double, 3>, 2> ln = {};
+        //     ln[0] = {lineSource.start[0], lineSource.start[1], lineSource.start[2]};
+        //     ln[1] = {lineSource.end[0], lineSource.end[1], lineSource.end[2]};
+        //     TiGER::LineSourceParameters args_ln;
+        //     args_ln.setsizef_xyz(ln);
+        //     args_ln.setsizef_sizing_value(lineSource.size);
+        //     args_ln.setsizef_beta(lineSource.growthRatio);
+        //     auto linePointer = TiGER::SizingFunc::initSource(args_ln);
+        //     TiGER::SizingFunc::addSizingHandler(linePointer, args.sizingmanager);
+        // }
+
         args.size_field = [&args](const double &x, const double &y, const double &z) {
+            //获取尺寸场值-通过注册在 sizingmanager 中的尺寸场源计算
             double size = TiGER::SizingFunc::getSizingValue(x, y, z, args.sizingmanager);
             return std::fmin(size, args.maxsize);
         };
@@ -1277,6 +1306,7 @@ void generateUnstructSurfaceMesh(TiGER::Geometry &shipGeometry,
     // ============================================================
     // 将配置文件中定义的六面体包围盒（远场边界）添加到船体几何模型中
     // 这样可以确保网格生成覆盖整个计算域
+    
     add_bounding_box(shipGeometry, shipArgs.bbox_corner);
 
     // ============================================================
@@ -1285,8 +1315,9 @@ void generateUnstructSurfaceMesh(TiGER::Geometry &shipGeometry,
     // 使用镶嵌（Tessellation）算法将 CAD 曲面离散化为三角形网格
     // 这个粗网格作为后续 AFT 算法的参考背景
     TiGER::generateStlParameters args_stl;
-    args_stl.setAngle(1);           // 角度偏差容差（度）
+    args_stl.setAngle(1);           // 法向量角度偏差容差（度）
     args_stl.setDeflection(0.0002); // 弦高偏差（控制网格密度）
+    // 生成STL网格并不需要用背景网格尺寸场？
     TiGER::tessellateGeometry(shipGeometry, shipSTLMesh, args_stl);
 
     // ============================================================
@@ -1297,7 +1328,6 @@ void generateUnstructSurfaceMesh(TiGER::Geometry &shipGeometry,
     if (shipArgs.half_model) {
         add_symmetry_surface(shipSTLMesh, 0, false);
     }
-    
     // ============================================================
     // 步骤 4: 初始化边界条件列表
     // ============================================================

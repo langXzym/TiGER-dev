@@ -1,0 +1,581 @@
+* 第一步 加载yaml配置文件，初始化尺寸场参数，读取模型。
+
+这一步的配置文件很有考究，在配置文件预先规定了网格加密区域的位置和尺寸、增长率，尺寸场将根据这些参数来设置。
+采用了工厂模式利用多态实现读取。详细可参考教程和代码。其中的yaml文件读取方法也可以参考。
+
+尺寸场的注册过程，典型代码如下，以读取的立体区域（此外还有三角区域）为例。
+（传入参数Args_ship &args）
+std::array<std::array<double, 3>, 8> cub; // 代表立体区域的8个顶点坐标
+......一些赋值操作
+TiGER::CubicSourceParameters args_cub;
+args_cub.setsizef_xyz(cub);//立体区域坐标
+args_cub.setsizef_sizing_value(cubicSource.size);//网格尺寸值
+args_cub.setsizef_beta(cubicSource.growthRatio);//尺寸场增长率r
+auto cubicPointer = TiGER::SizingFunc::initSource(args_cub);
+//尺寸场载入
+TiGER::SizingFunc::addSizingHandler(cubicPointer, args.sizingmanager);
+
+args.size_field = [&args](const double &x, const double &y, const double &z) {
+    //获取尺寸场值-通过注册在 sizingmanager 中的尺寸场源计算
+    double size = TiGER::SizingFunc::getSizingValue(x, y, z, args.sizingmanager);
+    return std::fmin(size, args.maxsize);
+};
+几何模型读取后存储为如下结构体，可以注意。
+struct Geometry {
+    /** 几何信息 */
+    std::vector<std::shared_ptr<GeometryCurve>> curves_;// 几何曲线信息
+    std::vector<std::shared_ptr<GeometrySurface>> surfaces_;// 几何曲面信息
+
+    /** 拓扑信息 */
+    std::vector<std::vector<int>> topo_surf_to_curves_; // 面到曲线的拓扑信息
+    std::vector<std::vector<int>> topo_body_to_surfs_;  // 体到面的拓扑信息
+
+    /** 面名字信息 **/
+    std::map<int, std::string> mp_index_name;
+};
+
+* 第二步 生成表面网格
+首先添加“计算域”包围盒，
+add_bounding_box(shipGeometry, shipArgs.bbox_corner);
+需要认识到“包围盒”是定义了“计算域”的边界，所以在后续取半模时，也会把包围盒的一半剪切下来，而内壳是暴露在包围盒之外的，这部分不会参与到计算中。
+
+在案例中，先在此处生成了一个STL网格，并识别记录了边界（bclist）和region信息，起到一个备份作用。
+后续使用AFT生成表面网格，STL网格暂时没有使用到。
+    “Q：此处边界信息的作用是什么？”（遗留）
+需要注意的是，在从几何模型生成表面网格，即Gometry-->SurfaceMesh的过程中产生的region信息，
+这个信息被用来标识每个离散单元所属面片，非常重要。
+
+- 使用AFT算法生成高质量网格
+首先遍历shipGeometry.curves_，将所有CAD离散化，并存储在segments中，如下。
+/**
+ * @brief 根据尺寸场离散曲线
+ * @param[in] curve 几何曲线对象，一条首尾相连的几何曲线。`GeometryCurve`为非公开曲线结构
+ * @param[in] sizefield 尺寸场，用于控制离散化网格的大小
+ * @param[in] args 样条曲线的参数设置
+ * @param[out] segments 存储离散化后的网格数据
+ * @note 根据尺寸场离散单条几何曲线，主要作用是将曲线 `curve`
+ * 离散化为网格，通过尺寸函数控制网格的大小，并将结果返回到 `segments` 结构中
+ */
+Tiger_API void PCurve_LGrid_Legacy(const std::shared_ptr<TiGER::GeometryCurve> curve,
+                             const SizingFunction &sizefield,
+                             const TiGER::CurveParameters &args,
+                             TiGER::LineMesh &segments);
+之后根据Geomtry中的线面拓扑信息，AFT算法生成表面网格。
+/**
+ * @brief 使用 AFT 方法将单一曲面离散化以生成三角形网格
+ * @param[in] surface 几何曲面对象，表示需要离散化的目标曲面。`GeometrySurface`为非公开曲面结构
+ * @param[in] boundary_segments
+ * 曲面边界的线网格，用于定义曲面的边界条件，但在这里线网格的边界条件可以为空
+ * @param[in] iso_args 控制离散化的各向同性参数
+ * @param[in] sizefield 尺寸控制字段，用于确定网格的大小和分布
+ * @param[out] output_mesh 存放离散后的面网格数据
+ * @note 该函数使用高级离散化算法（如 AFT
+ * 方法），根据输入的表面、边界条件和尺寸控制字段生成高质量的三角形网格
+ */
+Tiger_API void PSurf_TGrid_AFT(std::shared_ptr<GeometrySurface> &surface,
+                                 const std::vector<LineMesh> &boundary_segments,
+                                 const IsotropicSurfaceParametersTri &iso_args,
+                                 const SizingFunction &sizefield,
+                                 SurfaceMesh &output_mesh);
+最终将所有面片的网格合并，得到完整的船体表面网格。
+TiGER::mergeMesh(surface_mesh, shipSurfaceMesh);
+
+- 处理对称面
+在本案例中，采用半模计算节省计算量，因此需要对现有对象取半模。
+首先要插入一个对称面，函数如下。
+void add_symmetry_surface(TiGER::SurfaceMesh &mesh,
+                          const int subdivision_times,//插入面网格加密迭代次数
+                          const bool move_to_zero)//是否将近点移动到y=0平面
+这一函数有很多启发性的实现细节，其过程大致为：
+1. 根据坐标直接计算构造对称面上的4个点，并将其划分为2个三角面片。
+2. 将这些点和三角面片在保证拓扑关系（ID）正确的情况下插入到原模型中。
+典型细节：
+    int tempid = mesh.coords.size();
+    for (int i = 0; i < mesh_y0.coords.size(); i++) {
+        mesh.coords.emplace_back(mesh_y0.coords[i]);
+    }
+    for (int i = 0; i < mesh_y0.tris.size(); i++) {
+        //实现细节：ID对齐
+        std::array<int, 3> newtris = {tempid + mesh_y0.tris[i][0],
+                                      tempid + mesh_y0.tris[i][1],
+                                      tempid + mesh_y0.tris[i][2]};
+        mesh.tris.emplace_back(newtris);
+    }
+    int origin_tris_size = mesh.regions.size();
+    //实现细节：新增的三角片均标记所属片，所属片ID为maxfaceid+1
+    for (int i = origin_tris_size; i < mesh.tris.size(); i++) {
+        mesh.regions.emplace_back(maxfaceid + 1);
+    }
+这里也可以清楚的认识到mesh中依靠coords，tris，regions之间的拓扑信息表示一个完整的表面网格。
+
+在插入对称面后，需要修复网格。这里引用案例教程中的描述：
+“添加完对称⾯后，由于其是以独⽴表⾯⽹格的形式插⼊，未与原始船体表⾯⽹格连接，因此对称⾯可能直接穿透船体
+结构，未形成连续闭合的⼏何体。为解决此问题，需要对当前表⾯⽹格进⾏⼀次修复操作，使对称⾯与船体连接为⼀个完
+整的⽔密⽹格。该操作可通过TGrid_Repair 函数实现，它能够将多个独⽴⾯拼接成⼀个连续、⽆⾃交的三⻆形表⾯
+⽹格，构成符合物理计算要求的封闭⼏何体。（图）”
+
+使用如下：
+TiGER::SurfaceMesh surfacemesh_with_symmetryface;
+TiGER::TMeshSurfParameter args_autogrid;
+args_autogrid.settmesh_round(true);  // 启用四舍五入以提高鲁棒性
+args_autogrid.settmesh_eps(1e-7);    // 设置几何容差
+TiGER::discrete_geometry_repair::TGrid_Repair(shipSurfaceMesh,
+                                                args_autogrid,
+                                                surfacemesh_with_symmetryface);
+“需要注意的是，TGrid_Repair在修复过程中会清除原表⾯⽹格的region属性信息。⽽region属性在多个后续处理中扮演重要⻆⾊，因此需要在修复后重新对其进⾏恢复。
+为此，可以使⽤ classifyFacets 函数。该函数基于相邻三⻆⾯之间的⼆⾯⻆进⾏区域划分，重新识别每个⾯⽚所属的区域。
+调⽤时需传⼊修复后的表⾯⽹格SurfaceMesh ，同时还需指定⼀个⼆⾯⻆阈值angle ，作为判定是否属于同⼀区域的标准。
+默认阈值为30 度，如需更⾼精度的区域识别，可⼿动设定更⼩的⻆度值。”
+TiGER::classifyFacets(surfacemesh_with_symmetryface, 15);
+
+- 提取半模
+“⾄此，对称⾯的添加与连接⼯作已正式完成，下⼀步需对表⾯⽹格进⾏切割处理。
+⽬标是沿对称⾯将完整船体模型⼀分为⼆，并仅保留其中⼀侧，以减少⽹格规模并提升后续处理效率。
+该过程主要包括三个步骤：删除船体内部的冗余对称⾯、删除包围盒外部的多余对称⾯，以及执⾏实际的切割操作以保留半模。”
+
+
+1.删除隐藏在船体内部的对称面片段：此类面通常位于对称面 y=0 附近，且嵌套于船体中心区域。可通过预先已知的几何中心坐标 (x, y, z)，在 y=0 附近定位最近的三角面片，从而识别出其所属的 region 编号。识别完成后，使用 deleteFaces 函数将该区域对应的面片从表面网格中删除。调用该函数时需提供待处理的表面网格 SurfaceMesh 以及目标区域的 region 编号 faceid，函数将自动完成区域内所有面片的删除操作。
+
+2.删除超出包围盒范围的对称面片段：这些面片位于几何模型外部，对后续仿真无任何意义。处理时直接调用 deleteHangingFaces 函数，传入待处理的 SurfaceMesh 即可自动检测并剔除不连接主体结构的悬空面片。
+
+3.沿对称面对表面网格进行切割，仅保留一侧的船体表面：此操作需结合顶点坐标与拓扑关系，筛选出位于保留侧的三角形和对应顶点，并将其拷贝至一个临时网格对象中。构建完成后，用该临时对象替换原表面网格，即可实现取半模操作。此过程中需正确维护顶点索引映射关系，确保拓扑结构不被破坏。
+
+伪代码示例：
+
+//---------先处理：
+deleteFaces(surfacemesh_with_symmetryface,faceid); 
+//删除悬挂面(对称面超出了包围盒的部分)
+deleteHangingFaces(surfacemesh_with_symmetryface);
+//删除对称面任意一侧的表面网格，取半模（在处理过程中切记维护拓扑中的顶点索引信息）
+
+
+//---------之后提取半模：
+TiGER::SurfaceMesh tempmesh;
+for each coords_i in surfacemesh_with_symmetryface.coords:
+    if(coords_i 需要保留) // 根据拓扑,顶点位置坐标等信息来进行判断
+    tempmesh.coords <- coords_i;
+    for each tris_i in surfacemesh_with_symmetryface.tris:
+    if(tris_i 需要保留)  // 根据拓扑,顶点位置坐标等信息来进行判断
+        tempmesh.tris <- tris_i;
+surfacemesh_with_symmetryface <- tempmesh;
+//重新生成表面网格的faceid
+classifyFacets(surfacemesh_with_symmetryface,3);
+
+
+//----------实际使用：
+tigership_get_half_model(surfacemesh_with_symmetryface);//详细可看代码
+TiGER::deleteHangingFaces(surfacemesh_with_symmetryface);
+TiGER::classifyFacets(surfacemesh_with_symmetryface, 3);
+
+到这一步我们完成了表面网格的生成，对称面的的插入、裁剪和半模的提取，至此一个半模的表面网格就完成了。
+
+- 提取特征边
+
+在获取半模船体表面网格后，首要任务是提取当前表面网格的特征边信息。
+
+原因：
+接下来的步骤是 reMesh。这个操作会把原来的烂网格全部融化掉，重新铺设均匀的三角形。
+如果不提特征边会怎样？ 重网格算法会加上平滑（Smoothing）处理，你的船头尖角、船尾的棱线，甚至船底的龙骨，会被瞬间磨圆。
+作用：这些提取出来的边，就像是给重网格器下的死命令：“这些线上的点，一个都不许动！其他的面你可以随便重铺，但这些棱必须保留！”
+
+提取特征边的最直接目的是为后续的重网格（reMesh）提供约约束条件，本案例中此处先提取一次特征边的目的是调试，后续插入水面后会再提取一次。
+
+
+此操作将调用 getFeatureEdges 函数。
+getFeatureEdges 函数的作用是根据特定要求提取特征边，并将结果存储于表面网格的 edge 属性中。该函数提供多种重载形式，本案例将使用其中两种，具体如下所示：
+
+第一种调用方式：需传入两个参数，网格对象 SurfaceMesh 和整型参数 feature_face（表示目标面的区域标识）。此方式将提取指定区域面的所有边界边。
+第二种调用方式：需传入网格对象 SurfaceMesh 和一个双精度浮点型参数 angle（角度阈值）。此方式将遍历整个网格，提取所有满足该角度阈值的特征边。
+
+两种调用方式执行完成后，提取到的特征边信息均将存储于网格的 edge 属性中。
+
+/*
+  surfacemesh_ship: 上文中得到的沿对称面分割成半模的船体表面网格
+  此处使用到的get_feature_edge有两种，分别为get_feature_edge(TiGER::SurfaceMesh&,int)和
+  get_feature_edge(TiGER::SurfaceMesh&,double);
+*/
+// 提取特征边船体轮廓的特征边以及包围盒的若干条边
+getFeatureEdges(surfacemesh_ship, faceid_y0); // faceid_y0是找y=0的三角形而获取的对应region
+getFeatureEdges(surfacemesh_ship, 15.0);
+
+接下来需要插入水平液面，代码与插入对称面类似，完成后提取特征边，具体可见代码和教程。
+⾄此，⾮结构表⾯⽹格的⽣成流程全部完成。经过上述处理，最终将获得包含半船体、半包围盒及⽔平⾯的表⾯模型。
+
+* 第三步 优化表面网格
+// 功能：
+//   1. 根据尺寸场对表面网格进行重新三角化
+//   2. 在船首、船尾、螺旋桨等关键区域进行网格加密
+//   3. 保留特征边（如水线、对称面交线）
+//   4. 优化网格质量（消除狭长三角形、改善单元形状）
+reMesh(shipSurfaceMesh, shipArgs);
+
+教程和代码讲的都比较清楚，不写了。
+
+表面网格重三角化结束后，最烧脑且最重要的部分就要来了。。
+
+* 第四步 附面体棱柱网格生成
+
+我们先上教程原文。
+----------------------------------------------------------------------------------
+完成上一步骤处理后，已获得包含包围盒、水平面且质量良好的船体表面网格。
+接下来，该表面网格将作为边界网格用于体网格生成，包括附面层网格及其外部空间四面体网格。本步骤重点阐述附面层网格生成：
+以船体表面网格作为边界输入，指定需生成附面层的目标面，并调用 PGrid_ALM 函数执行附面层网格生成。
+切割表面网格后，需使用 resetOrientations 函数统一分割后网格的法向量方向，确保其均朝向船体外部。
+
+resetOrientations 函数用于统一表面网格的法向量方向（朝内或朝外）。其参数说明如下： 
+tris_mesh (输入参数): 待重置法向量的表面网格。
+out (输入参数): 控制法向量朝向。设为 true 时法向量统一朝外；
+设为 false 时统一朝内。鉴于船体表面朝向网格内部，下方水平面分割代码中 out 参数设置为 false。
+
+最后，通过 classifyFacets 函数恢复网格的 region 属性数据。
+
+具体实现参考以下代码示例：
+
+    /*
+    surfmesh_out_remesh:上文中得到重新三角形网格化的表面网格
+    */
+    double waterface; //这是水平面在Z轴上的高度
+    TiGER::SurfaceMesh mesh_up;
+    TiGER::SurfaceMesh mesh_down;
+    //根据拓扑和位置信息分割成上下两份表面网格，在水平面上的点要复制成两份，分割后需维护好网格中其他信息
+    //将水平面以上的点放在mesh_up的网格当中，水平面以下的点放在mesh_down的网格当中
+    if(surfmesh_out_remesh.coords[i][2] > waterface)
+      mesh_up.coords[i] <- surfmesh_out_remesh.coords[i];
+    if(surfmesh_out_remesh.coords[i][2] < waterface)
+      mesh_down.coords[i] <- surfmesh_out_remesh.coords[i];
+    //重置mesh_up和mesh_down网格的法向量
+    resetOrientations(mesh_up,false); 
+    resetOrientations(mesh_down,false);
+    //恢复mesh_up和mesh_down网格的region属性
+    classifyFacets(mesh_up,3);
+    classifyFacets(mesh_down,3);
+    /*
+    boundary_mesh:上文中得到将船体沿水平面上下分割后的表面网格(上面的部分，或下面的部分)
+    */
+    //设置boundary_mesh中的bc属性
+    boundary_mesh.bc[船体以及水平面的部分] = TiGER::BoundaryCondition::Wall;
+    boundary_mesh.bc[四周侧面的包围盒或对称面的部分] = TiGER::BoundaryCondition::Symmetry;
+    boundary_mesh.bc[离水平面远的那个面] = TiGER::BoundaryCondition::Farfield;
+    //设置args中的控制参数
+    TiGER::BoundaryLayerParameters args;
+    args.setvgrid_step_length(2);  // 附面层第一层的厚度
+    args.setvgrid_number_of_layer(30);  // 附面层的层数
+    args.setvgrid_ratio(1.2);  // 附面层的厚度增长因子，设置越大，附面层的厚度随层数增加增长越快
+    //附面层体网格生成
+    PGrid_ALM(boundary_mesh,surfaces,
+              args,
+              vol_mesh,
+              out_boundary_mesh,
+              tris_boundary_mesh,
+              tris_boundary_point_12g);
+----------------------------------------------------------------------------------
+
+PGrid_ALM 定义如下。
+/**
+ * @brief 生成以棱柱体为主、含少量过渡单元（四面体和金字塔）的混合网格
+ * @param[in] boundary_mesh 输入表面网格，包含：
+ * - 顶点坐标 `surface_mesh.coords`
+ * - 拓扑连接关系 `surface_mesh.tris`
+ * - 区域ID信息 `surface_mesh.regions`
+ * @param[in] surfaces 表示对称平面的几何表面，此列表中的每个表面对应于在 `args`
+ * 中的相同位置指定的对称平面
+ * @param[in] args 边界层生成控制参数
+ * @param[out] vol_mesh 输出体网格，包含：
+ * - 棱柱单元 `prisms`
+ * - 少量四面体单元 `tetras`
+ * - 金字塔过渡单元 `pyramids`
+ * @param[out] out_boundary_mesh
+ * 输出边界层的表面网格，这个表面网格不包含最顶层的三角形网格，有最底层三棱柱的底面三角形网格（以及四边形网格，如果有对称面不长边界层的话）
+ * @param[out] tris_boundary_mesh
+ * 输出边界层最顶层的三角形网格，但是由于这里的网格可能高度会根据尺寸变化，所以高低并不一致，如果需要使用，需要处理这些边界层的高度差
+ * @param[out] tris_boundary_point_l2g 从 `tris_boundary_mesh` 中的局部点映射到全局点
+ * @note 生成具有少量过渡元素（包括四面体和金字塔）的棱柱网格
+ */
+Tiger_API void PGrid_ALM(
+    const SurfaceMesh &boundary_mesh,
+    const std::vector<std::shared_ptr<TiGER::GeometrySurface>> &surfaces,
+    const BoundaryLayerParameters &args,
+    VolumeMesh &vol_mesh,
+    SurfaceMesh &out_boundary_mesh,
+    SurfaceMesh &tris_boundary_mesh,
+    std::vector<int> &tris_boundary_point_l2g);
+
+需要注意附面体网格将会沿三角片指定的法向方向生长，所以在前面我们使用resetOrientations函数统一了法向方向，确保其均朝向船体外部。
+至于程序是怎么区分网格内外方向的，可以参考“学习笔记”。
+
+tigership_dividemesh()函数则实现了将网格分为水面上下两部分，其中实现细节可以参考学习。
+
+此处必须要着重理解boundary_mesh中的bc（边界条件）的概念，以及被设置为Symmetry的侧面的的状态，否则根本无法串通后续逻辑。
+bc（边界条件）是用来定义表面网格不同部分在流体力学模拟中的物理属性和行为的标签。它们告诉求解器如何处理这些边界，以确保模拟的准确性和物理合理性。常见的边界条件包括：
+- Wall（固体壁面）：表示流体与固体表面的交界处
+- Symmetry（对称面）：表示流体域的对称边界
+- Farfield（远场边界）：表示流体域的远离物体的边界
+
+在生成体网格前，我们先获取了bdlist（实现可见代码，不复杂），并进行以下设置。
+    //设置boundary_mesh中的bc属性
+    boundary_mesh.bc[船体以及水平面的部分] = TiGER::BoundaryCondition::Wall;
+    boundary_mesh.bc[四周侧面的包围盒或对称面的部分] = TiGER::BoundaryCondition::Symmetry;
+    boundary_mesh.bc[离水平面远的那个面] = TiGER::BoundaryCondition::Farfield;
+实际上是这样：
+    for (int i = 0; i < 3000; i++) {
+        boundary_mesh.bc[i] = TiGER::BoundaryCondition::Wall;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        boundary_mesh.bc[bdlist[i]] = TiGER::BoundaryCondition::Symmetry;
+    }
+    boundary_mesh.bc[bdlist[4]] = TiGER::BoundaryCondition::Farfield;
+
+接下来必须要理解几个关键问题：
+
+“Q：为什么要先生成附面体网格？不可以直接用SerfaceMesh生成空间四面体网格吗?”
+
+答案是：能生成，但算不准，甚至算不动。
+
+你需要特地生成**附面层（Prism Layer / Boundary Layer）**网格，主要有两个原因：
+
+1. 物理原因：捕捉极薄的剪切层（The Shear Layer）
+流体流过物体表面时，会形成一层极薄的附面层（Boundary Layer）。
+
+厚度：对于大船，这层只有几毫米甚至微米厚。
+各向异性：在这个层内，**法向（垂直于壁面）的速度梯度极其巨大，而切向（平行于壁面）**的变化很小。
+四面体的缺陷：
+标准的 Delaunay 生成器倾向于生成**各向同性（Isotropic）**的“正四面体”。
+如果你想在法向加密到微米级，那么切向也会被加密到微米级。
+后果：网格数量会指数级爆炸（可能是几亿、几十亿个），计算机内存根本装不下。
+三棱柱（Prism）的优势：
+三棱柱（或六面体）支持极端的高宽比（Aspect Ratio）。
+它可以做到：法向距离 0.001mm（捕捉梯度），而切向跨度 10mm（节省数量）。
+这就是为什么必须要有附面体网格：它是用最少的网格量捕捉物理梯度的唯一方案。
+2. 几何算法原因：Delaunay 的噩梦
+如果你不生成规整的三棱柱层，而是直接丢给 TetGrid_DT（约束 Delaunay）：
+
+尺度跳跃：船体表面的网格边长极小，而几米外的流场网格很大。
+Sliver（薄片单元）风险：Delaunay 算法在处理这种从极密到极疏的剧烈过渡时，非常容易在近壁面生成极其扁平、几乎零体积的劣质四面体（Slivers）。
+混合策略：
+PGrid_ALM 先用一层层规整的三棱柱把这个以毫厘计的“危险区”填满。
+填完之后，最外层的网格尺寸已经从微米级过渡到了厘米/分米级。
+这时候再把剩下的空间交给 TetGrid_DT，它只需要处理比较温和的尺度过渡，生成的网格质量会高得多。
+总结
+这就是为什么不能“直接生成”：
+
+不做附面层 -> 为了捕捉物理现象，全场四面体数量会爆炸（算不动）。
+做附面层 -> 用特殊的**各向异性单元（棱柱）**包裹壁面，利用其几何特性，既捕捉了物理梯度，又把网格数量控制在了可接受的范围内。
+所以，这多出来的一步，是为了性价比（Efficiency）和物理精度（Accuracy）的双重妥协。
+
+“Q：Wall，Symmetry，Farfield在网格生成过程中分别有怎样的行为？”
+
+Wall（生长源）：
+行为：主动沿法向生长。
+现象：被标记为 Wall 的网格面（主要是船体和水面）会像充气一样向外膨胀，每一层都生成三棱柱单元（Prism）。它是生成新网格体积的源头。
+
+Symmetry（滑动导轨）：
+行为：限制生长，强制吸附。
+现象：程序不会从 Symmetry 面上长出棱柱层（即不会有厚度）。
+关键作用：当 Wall 上的网格向外生长时，Symmetry 面充当了“导轨”的角色。Wall 边缘的节点会沿着 Symmetry 面滑动。这导致 Symmetry 面上的网格拓扑被拉伸、挤压变形，以适应 Wall 每一层的厚度变化。
+
+Farfield（隔离区）：
+行为：静止不动，或仅作刚性平移。
+现象：因为 Farfield 面通常远离 Wall（生长源），生长的影响波及不到这里。它在整个过程中基本保持原样，其拓扑结构和网格质量通常能完整保留下来。
+
+“Q：为什么要把侧面设置为Symmetry而不是Wall？”
+
+物理无意义（Overkill）：
+Wall 的目的是为了捕捉边界层（粘性流体在壁面附近的速度梯度）。
+Box 的侧壁（Xmin/Xmax等）是流场的虚拟边界（入口/出口），那里流体自由进出，没有物理壁面，自然就没有边界层。在这里长棱柱层不仅浪费计算资源，还没有任何物理价值。
+
+几何大灾难（Geometric Conflict）：
+如果侧面也是 Wall，那么船体长出的棱柱层，会和侧面长出的棱柱层在角落（Corner）处迎头相撞。
+这种相撞需要极其复杂的角落处理算法（Corner Algorithm），极易产生自交（Self-Intersection）或负体积单元，导致网格生成失败。
+最优解：让侧面做 Symmetry（导轨），让船体的棱柱层顺着它滑过去，既简单又鲁棒。
+
+// 遗留问题：在外流案例中，是否存在两个Wall相对生长的情况？参考“学习笔记”。
+
+“Q：被设置为Symmetry的侧面为什么要在后续重新构建？”
+
+既然侧面是导轨，那它不是正好用吗？为什么要把它扔了重做？这是初学者最容易困惑的地方。
+
+因为被“挤坏”了（质量崩塌）：
+
+靠近船体的地方，为了捕捉边界层，网格极密（mm级）；而靠近远场的地方，网格极稀（m级）。
+作为导轨的 Symmetry 面，被迫承载了这巨大的尺度跨度。其网格节点被剧烈拉伸，质量极差（Quality Collapse）。
+
+统一各向异性（Anisotropy）：
+
+即使有的侧面（如远离船体的远场侧面）没被挤坏，为了保证所有 4 个侧面在 Z 方向（垂直方向）拥有完全一致的节点分布。
+代码强制使用 generate_z_linemesh 以相同的几何比率重建所有侧面。这种整齐划一的“Z-Linear”结构对捕捉自由液面（VOF）非常有利。
+
+结论：
+旧侧面完成了“导轨”的历史使命后，已经千疮百孔。
+我们保留了它的底边（Farfield边缘）和内边（边界层外壳边缘），以此为框架，重新织了一张质量完美的网格布挂上去。
+
+“Q：PGrid_ALM函数的out分别表示和包含了哪些网格？”
+
+VolumeMesh &vol_mesh,          // 生成好的实体棱柱层
+SurfaceMesh &out_boundary_mesh, // 棱柱层内表面（贴着船皮的那一层）
+SurfaceMesh &tris_boundary_mesh // 棱柱层“外壳”
+
+重点解析 tris_boundary_mesh：
+
+它是后续体网格生成的“容器壁”。
+它包含了两部分网格：
+棱柱层外表面（Outer Shell of Prism Layer）：那一层此时已经不再平整，而是像羽绒服一样包裹着船体与水面的复杂曲面。
+幸存的 Farfield 面：那些因为离得远、没有被棱柱层生长破坏底面（Bottom Face）或顶面（Top Face）。
+它缺失了什么？
+它不包含那 4 个被“挤坏”或“抛弃”的侧面（Side Faces）。
+这也解释了为什么后续代码可以检测到 neighbor == 1 的边界边——正是因为侧面缺失，导致底面和棱柱层外壳边缘变成了**“开口（Open Edges）”**，等待着被提取并重构。
+
+* 第五步 空间四面体网格生成
+
+“在⽣成空间四⾯体所需的边界⽹格时，思路是对包围盒中除了附⾯层体⽹格之外的空间进⾏边界⽹格构建。具体⽽⾔，这⼀过程依赖于上⼀步⽣成的附⾯层体⽹格所产⽣的边界⽹格tris_boundary_mesh 。该边界⽹格由上下两层构成：⼀层为⽔平⾯和船体附近附⾯层⽣成后的附⾯层边界⽹格，另⼀层则为相对的另⼀侧包围盒上的表⾯。”
+
+“⾸先，收集该边界⽹格中⼋个⻆落点和⼋条边界边。接下来，将⼋个⻆落点分为上下两组，并根据上下两点的位置，分别⽣成四条竖直⽅向的曲线以连接上下两层边界⾯。最后，使⽤原始的⼋条边界边和⽣成的四条竖直⽅向曲线作为输⼊，构建四个侧⾯⽅向的边界⾯。最终，通过合并原始的两个边界⾯与⽣成的四个边界⾯，得到⽤于空间四⾯体⽣成的边界⽹格。”
+
+此部分充斥着代码细节，有一些有趣的算法设计。
+我们需要先找到tris_boundary_mesh中的8个角点。
+classify_corner_point(tris_boundary_mesh, corner_point, xmin, xmax, ymin, ymax, zmin, zmax);
+他根据简单的max-min逻辑找到了8个角点，然后根据z坐标把它们分为上下两组，其分组的方式
+有了8个角点之后，我们需要生成侧面的4条棱边。
+    std::vector<TiGER::LineMesh> z_linemesh;
+    double hmin = args_bdry.getvgrid_step_length() *
+                  (std::pow(args_bdry.getvgrid_ratio(), args_bdry.getvgrid_number_of_layer()));
+    generate_z_linemesh(tris_boundary_mesh, corner_point, hmin, 1200, z_linemesh);
+这里的hmin参数非常细节，在生成棱边线网格的时候，由于我们未使用尺寸场，需要自己注意从附面体网格部分“由密到疏”的过程。即从hmin逐渐增长到hmax（1200）。
+而hmin的计算则遵循，hmin = 第一层厚度 * (增长比)^层数。这是一个经典的公式。
+一般尺寸场的计算方法和此处的数学细节都可以参照“学习笔记”。
+
+- 线网格的构造则具体如下：
+    args.setgrid1d_begin_s(hmin);
+    std::array<double, 3> a0 = mesh.coords[corner_point[0][0]];
+    std::array<double, 3> an = mesh.coords[corner_point[0][1]];
+    double length =
+        std::sqrt((a0[0] - an[0]) * (a0[0] - an[0]) + (a0[1] - an[1]) * (a0[1] - an[1]) +
+                  (a0[2] - an[2]) * (a0[2] - an[2]));
+    int dimension = get_n_in_growth(hmin, hmax, length)-->(double a1, double an, double sn)
+    {
+        double n = (std::log(an / a1)) / (std::log((sn - a1) / (sn - an))) + 1;
+        return n;
+    };//伪语法。
+
+    args.setgrid1d_dimension(dimension);
+    for (int i = 0; i < 4; i++) {
+        int temp_index = corner_point[i][0];
+        std::array<double, 3> p0;
+        std::array<double, 3> p1;//p0和p1是按照Z坐标从升序的
+        if (mesh.coords[temp_index][2] > 0) {//通过逻辑判断位于水上还是水下从而决定线生长的方向。
+            p0 = mesh.coords[corner_point[i][0]];
+            p1 = mesh.coords[corner_point[i][1]];
+        } else {
+            p0 = mesh.coords[corner_point[i][1]];
+            p1 = mesh.coords[corner_point[i][0]];
+        }
+        TiGER::GeometryCurve line;
+        TiGER::createGeometryCurve(p0, p1, line);
+        lines.emplace_back(std::make_shared<TiGER::GeometryCurve>(line));
+    }
+    TiGER::discretize_curve::PCurve_LGrid_Geometric(lines, args, z_linemesh);
+
+定义：
+/**
+ * @brief 以Geometric方式离散一组曲线
+ * @param[in] curves 一组待离散化的几何曲线，几何曲线对象。`GeometryCurve`为非公开曲线结构
+ * @param[in] args 包含离散化所需的参数（维度、起始/结束值、最大维度等）
+ * @param[out] segements 离散化后的曲线网格，包含点坐标、法线、区域信息和参数坐标等
+ * @note 对每条曲线进行离散化，以 Geometric 方式离散一组曲线，并将结果存储在 `segements`
+ * 中。每条曲线被离散化为一系列点，每个点都存储了坐标、法线、区域和参数坐标等信息
+ */
+Tiger_API void PCurve_LGrid_Geometric(const std::vector<std::shared_ptr<GeometryCurve>> &curves,
+                                       const TiGER::CurveParametersGeometric &args,
+                                       std::vector<TiGER::LineMesh> &segements);
+
+- 有趣的来了，4条侧棱线生成后，我们需要做一个“描边操作”找到上下表面的8条边。
+这些边未必是直线，尤其是船体+水平面的一侧。
+
+首先我们要确定哪些边网格位于边界。
+    std::vector<bool> is_on_boundary(mesh.coords.size(), false);
+    std::unordered_map<std::pair<int, int>, std::unordered_set<int>, pair_hash> edge_elements;
+    for (int i = 0; i < mesh.tris.size(); i++) {
+        std::array<int, 3> id = mesh.tris[i];
+        for (int j = 0; j < 3; j++) {
+            edge_elements[makePairInOrder(id[j], id[(j + 1) % 3])].insert(i);
+        }
+    }
+    for (auto ele : edge_elements) {
+        if (ele.second.size() == 1) {
+            is_on_boundary[ele.first.first] = true;
+            is_on_boundary[ele.first.second] = true;
+        }
+    }
+
+然后我们需要保证拓展方向的正确（看到后面具体拓展操作的时候你就明白它的重要性了）
+
+    for (int i = 0; i < mesh.coords.size(); i++) {
+        if (is_on_boundary[i]) {
+            double x = mesh.coords[i][0];
+            double y = mesh.coords[i][1];
+            double z = mesh.coords[i][2];
+            int up_or_down;
+            if (z < (zmin + zmax) / 2) {
+                up_or_down = 0;
+            } else {
+                up_or_down = 1;
+            }
+            double tolerance = 1;
+            if (std::fabs(y - ymin) < tolerance) {//允许在ymin上拓展
+                is_boundary_point[0][up_or_down][i] = true;
+            }
+            if (std::fabs(x - xmax) < tolerance) {//允许在xmax上拓展
+                is_boundary_point[1][up_or_down][i] = true;
+            }
+            if (std::fabs(y - ymax) < tolerance) {//允许在ymax上拓展
+                is_boundary_point[2][up_or_down][i] = true;
+            }
+            if (std::fabs(x - xmin) < tolerance) {//允许在xmin上拓展
+                is_boundary_point[3][up_or_down][i] = true;
+            }
+        }
+    }
+
+接下来，我们需要用图论的思想，将边作为路径进行类似于bfs的操作。
+我们从一个corner_point开始，拓展与他相邻的边的节点，并判断这条边是否是边界边。如果是，将该点和该边，并同样拓展它们。
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 2; j++) {
+            int nowid = corner_point[i][j];
+            int endid = corner_point[(i + 1) % 4][j];
+            std::vector<int> list;
+            std::vector<bool> visited(mesh.coords.size(), false);
+            list.emplace_back(nowid);
+            visited[nowid] = true;
+            std::array<double, 3> firstpoint = mesh.coords[nowid];
+            xy_linemesh[i][j].coord.emplace_back(firstpoint);
+            while (nowid != endid) {
+                for (const auto &connect_id : connect_point[nowid]) {
+                    if (is_boundary_point[i][j][connect_id] && !visited[connect_id]) {
+                        nowid = connect_id;
+                        list.emplace_back(nowid);
+                        visited[nowid] = true;
+                        std::array<double, 3> newpoint = mesh.coords[nowid];
+                        xy_linemesh[i][j].coord.emplace_back(newpoint);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+如此一来成功将上下两表面的边界“描”了出来,大功告成。
+遗留问题：“关于船体一侧棱线走形？”
+
+此后的流程相对简单，用这些线生成面，再用面生成体网格后合并即可，详细参考教程和代码，略。
+
+* 第六步 输出最终CGNS文件
+// ========================================================================
+// 【教程 第3章 3.6节】网格文件输出
+// ========================================================================
+// 功能：
+//   1. 从体网格中提取表面边界
+//   2. 将边界条件（Wall, Inlet, Outlet, Symmetry 等）标记到网格上
+//   3. 写入 CGNS 格式文件（vmesh_final.cgns）
+//   4. CGNS 文件可导入到 CFD 求解器（如 Fluent, CFX, Star-CCM+）
+writeVolumeMeshToCGNS(shipVolumeMesh, shipSTLMesh, geoDirPath, bcList, shipArgs);
+
+略。

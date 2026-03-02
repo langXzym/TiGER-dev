@@ -1,0 +1,30 @@
+std::unique_ptr<InputArgs> LoadFromYAML(const std::string &filename)
+{
+    YAML::Node node = YAML::LoadFile(filename);
+
+    if (!node["type"])
+    {
+        throw std::runtime_error("Missing type field in YAML file");
+    }
+
+    FieldType type = fromFieldTypeString(node["type"].as<std::string>());
+    std::unique_ptr<InputArgs> ptr;
+
+    switch (type)
+    {
+    case FieldType::AERODYNAMIC:
+        ptr = std::make_unique<AeroArgs>();
+        break;
+    case FieldType::TURBOMACHINERY:
+        ptr = std::make_unique<TurboArgs>();
+        break;
+    case FieldType::SHIP:
+        ptr = std::make_unique<ShipArgs>();
+        break;
+    default:
+        throw std::runtime_error("Unknown field type in YAML file");
+    }
+
+    ptr->fromYAML(node);
+    return ptr;
+}

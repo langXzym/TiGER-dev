@@ -1,0 +1,61 @@
+LineMesh Loop_in;
+    std::vector<std::array<double, 3>>boundary_points_3d;
+    std::map<std::array<double, 3>, int> mp;
+    std::map<std::array<double, 3>, std::array<double, 3>>boundary_pt_map;
+    for( int i=0;i< boundary_points.size();i++ )
+    {
+        auto &bs = boundary_points[i];
+        std::vector<int> coord_idx;
+        for (int j = 0; j < bs.size(); j++)
+        {
+            auto& co = bs[j];
+            int n;
+            if (mp.count(co) != 0)
+            {
+                n = mp[co];
+            }
+            else
+            {
+                n = mp.size();
+                mp[co] = n;
+                std::array<double, 2> res_uv;
+
+                //surface->projectFunction(co, 1e-3, hint, res_uv);
+
+                double dis = 0;
+                //embedproject::sf_project_robust(surface, support_tri, co, 1e-3, res_uv, dis);
+                ProjectFunc(co, 1e-5, res_uv);
+                //surface->projectFunction(co, 1e-5, hint, res_uv);
+
+                std::array<double, 3> pt = { res_uv[0], res_uv[1], 0 };
+                Loop_in.coord.emplace_back(pt);
+                boundary_points_3d.emplace_back(co);
+                boundary_pt_map[pt] = co;
+            }
+            coord_idx.push_back(n);
+            output_mesh.v_linemesh_index[n] = std::make_pair(i, j);
+        }
+        int nn = coord_idx.size();
+        if( nn >= 2 )
+        {
+            for( int k = 1;k < nn; k++ )
+            {
+                std::array<int, 2> a = {coord_idx[k - 1], coord_idx[k]};
+                Loop_in.segments.push_back(a);
+            }
+        }
+    }
+
+/**
+* @brief 函数对象，用于将3D空间中的一个点投影到曲面上，并返回其对应的U值。
+*
+* @param[in] xyz 输入的3D空间中的点坐标。
+* @param[in] eps 投影操作允许的最大误差阈值。
+* @param[in] hint 提供的初值提示，有助于提高投影的计算效率和成功率。
+* @param[out] res_u 投影得到的点在UV参数空间中的U值。
+*/
+std::function<void(const std::array<double, 3> &,
+                    const double &,
+                    const std::array<double, 2> &,
+                    std::array<double, 2> &)>
+    projectFunction;

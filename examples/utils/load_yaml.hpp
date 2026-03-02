@@ -913,7 +913,7 @@ namespace YAML
             box.p1 = Eigen::Vector3d(p1[0], p1[1], p1[2]);
             return true;
         }
-    };
+    }; 
 
     template <>
     struct convert<InitHeight>

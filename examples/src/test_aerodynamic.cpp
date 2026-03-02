@@ -17,34 +17,46 @@
 #include "merge_mesh.h"
 
 
+/**
+ * @brief 边界条件 (Boundary Condition) 定义
+ */
 struct BC {
-    std::string name;
-    std::string type;
-    std::vector<int> faceIDs;
+    std::string name;             // 边界名称 (例如 "Inlet", "Wing")
+    std::string type;             // 边界类型 (例如 "WALL", "SYMM", "FAR_FIELD")
+    std::vector<int> faceIDs;     // 属于该边界条件的几何面 ID 列表
 };
 
+/**
+ * @brief 边界条件汇总信息
+ */
 struct BCInfo {
-    int numOfFaces;
-    std::vector<BC> vecBC;
+    int numOfFaces;               // 几何模型中的总面数
+    std::vector<BC> vecBC;        // 所有的边界条件定义集合
 };
 
+/**
+ * @brief 计算域包围盒 (Bounding Box) 参数
+ */
 struct Box {
-    std::array<double, 3> ref_coord;
-    double ref_objLen = 0;
-    double scaleX = 1.0;
-    double scaleY = 1.0;
-    double scaleZ = 1.0;
+    std::array<double, 3> ref_coord; // 包围盒的中心参考坐标 [x, y, z]
+    double ref_objLen = 0;           // 参考特征长度（通常基于物体的包围盒对角线或边长）
+    double scaleX = 1.0;             // X 方向相对于 ref_objLen 的缩放比例
+    double scaleY = 1.0;             // Y 方向相对于 ref_objLen 的缩放比例
+    double scaleZ = 1.0;             // Z 方向相对于 ref_objLen 的缩放比例
 };
 
+/**
+ * @brief 存储从配置文件加载的所有网格设置参数
+ */
 struct Args {
-    std::string filename;
-    Box box;
-    TiGER::BackGroundParameters bgArgs;
-    std::vector<double> surfaceFieldSize;
-    std::vector<double> curveFieldSize;
-    BCInfo bcInfo;
-    TiGER::BoundaryLayerParameters bdryArgs;
-    TiGER::TetrahedraParameters tetArgs;
+    std::string filename;                        // 几何文件路径（通常是 .stp 或 .step 文件）
+    Box box;                                     // 计算域（外流场包围盒）的定义，包括中心点、缩放比例等
+    TiGER::BackGroundParameters bgArgs;          // 尺寸场（背景网格）全局参数：如最大网格尺寸 hmax、最小尺寸 hmin、曲率敏感度 beta 等
+    std::vector<double> surfaceFieldSize;        // 局部面尺寸控制：存储每个几何面（Face）被指定的特定网格大小
+    std::vector<double> curveFieldSize;          // 局部线尺寸控制：存储每条几何线（Curve）被指定的特定网格大小
+    BCInfo bcInfo;                               // 边界条件信息：包括各边界的名称、类型（如 WALL, SYMM）及关联的面 ID
+    TiGER::BoundaryLayerParameters bdryArgs;     // 边界层（棱柱层）参数：首层高度、层数、增长率等
+    TiGER::TetrahedraParameters tetArgs;         // 四面体体网格参数：优化等级、网格质量控制等
 };
 
 static void loadParametersFromTxt(const std::string &filepath, Args &args)
@@ -191,8 +203,26 @@ static bool areAlmostEqual(double a, double b, double epsilon = 1e-9)
 // static const std::string cfgpath = "C:/Users/1111/OneDrive/Desktop/test/22/rocket_cf_config.txt";
 static const std::string cfgpath = "aerodynamic/f6/configure.txt";
 
+/**
+ * @brief 外流场（Aerodynamic）网格生成案例
+ * 
+ * 流程概览：
+ * 1. 加载配置参数 (configure.txt)
+ * 2. 读取几何模型 (STEP) 并创建计算域包围盒
+ * 3. 几何离散化生成 STL 背景网格
+ * 4. 初始化尺寸场 (Sizing Field)
+ * 5. 生成表面网格 (曲线离散化 -> 表面离散化 AFT)
+ * 6. 表面网格修复与方向重置
+ * 7. 设置边界条件 (BC)
+ * 8. 生成棱柱边界层网格 (ALM)
+ * 9. 生成四面体体网格 (Delaunay)
+ * 10. 合并网格并输出 CGNS
+ */
 TEST_CASE("test_aerodynamic", "[test0]")
 {
+    // ========================================================================
+    // 1. 参数加载与初始化
+    // ========================================================================
     Args args;
 
     std::string config_filename = "../models/" + cfgpath;
@@ -200,6 +230,9 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::string dirName, fileName, baseName, extension;
     TiGER::pathInfo(config_filename, dirName, baseName, extension, fileName);
 
+    // ========================================================================
+    // 2. 几何模型读取与预处理
+    // ========================================================================
     TiGER::Geometry geometry_nobbox;
     TiGER::readModelParameters args_geometry;
 
@@ -207,9 +240,14 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::string relativepath = (pos == std::string::npos) ? "" : cfgpath.substr(0, pos + 1);
     TiGER::readModelParameters readmodel_args;
     std::string stp_path = dirName + "/" + args.filename;
+    
+    // 读取 STEP 格式几何文件
     TiGER::readGeometry(stp_path, geometry_nobbox, readmodel_args);
     TiGER::pathInfo(stp_path, dirName, baseName, extension, fileName);
 
+    // ========================================================================
+    // 3. 计算域设置 (包围盒)
+    // ========================================================================
     std::array<double, 3> center = args.box.ref_coord;
     std::array<double, 3> dimention;
     dimention.fill(args.box.ref_objLen);
@@ -218,13 +256,18 @@ TEST_CASE("test_aerodynamic", "[test0]")
     dimention[1] = args.box.ref_objLen * args.box.scaleY;
     dimention[2] = args.box.ref_objLen * args.box.scaleZ;
 
+    // 创建包围盒并与原几何合并
     TiGER::Geometry bbox = TiGER::createBox(center, dimention);
-
     TiGER::Geometry geometry = TiGER::mergeGeometries(geometry_nobbox, bbox);
 
+    // ========================================================================
+    // 4. 背景网格离散化 (STL生成)
+    // ========================================================================
     TiGER::generateStlParameters args_stl;
     TiGER::SurfaceMesh stl;
     TiGER::SurfaceMesh tempStl;
+    
+    // 将几何离散化为三角形网格 (STL)，用于后续尺寸场计算的背景支持
     TiGER::tessellateGeometry(geometry_nobbox, tempStl, args_stl);
     TiGER::tessellateGeometry(geometry, stl, args_stl);
 
@@ -237,12 +280,17 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::cout << "Output: output_stage1_geometry_stl.vtk, output_stage1_total_stl.vtk" << std::endl;
     std::cout << "===============================================\n" << std::endl;
 
+    // ========================================================================
+    // 5. 尺寸场初始化 (Sizing Field)
+    // ========================================================================
     TiGER::SizingManager sizingmanager;
     std::cout << stl.point_attribute_double.size() << std::endl;
     std::cout << stl.coords.size() << std::endl;
     std::cout << stl.tris.size() << std::endl;
     std::cout << stl.regions.size() << std::endl;
     args.bgArgs.setsizef_backgrondmesh(tempStl);
+    
+    // 初始化背景网格对象，用于后续查询空间各点的期望网格尺寸
     auto bkgmPointer = TiGER::SizingFunc::initBackGroundMeshObject(args.bgArgs);
     TiGER::SizingFunc::addSizingHandler(bkgmPointer, sizingmanager);
     
@@ -254,21 +302,32 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::cout << "Output: output_stage2_background_mesh.vtk" << std::endl;
     std::cout << "==========================================================\n" << std::endl;
     
+    // ========================================================================
+    // 6. 表面网格生成流程
+    // ========================================================================
     std::cout << "----- Begin Generate SurfaceMesh -----" << std::endl;
 
+    // 定义尺寸查询函数
     TiGER::SizingFunction size_field = [&](const double& x, const double& y, const double& z) {
         return bkgmPointer->getsize(x, y, z);
         };
 
-    std::map<double, std::vector<int>> surfaceIndex;
-    std::map<double, std::vector<int>> curveIndex;
+    // 解析需要局部加密的面和线
+    // 逻辑：遍历每个实体的尺寸设置，如果设定的尺寸不等同于全局最大尺寸(hmax)，说明该实体需要特殊/更细的网格
+    std::map<double, std::vector<int>> surfaceIndex; // 存储结构: {目标尺寸 -> [面ID列表]}
+    std::map<double, std::vector<int>> curveIndex;   // 存储结构: {目标尺寸 -> [线ID列表]}
+    
+    // args.surfaceFieldSize 在 loadParametersFromTxt 中解析 "Face" 块时被填充
+    // 默认情况下，如果不指定，通常会被设为 hmax。如果用户在配置里特意写了 "faceID=X, size=0.5"，这里就会捕捉到
     for (int i = 0; i < args.surfaceFieldSize.size(); ++i) {
         double value = args.surfaceFieldSize[i];
+        // 如果该面的指定尺寸 != 全局默认最大尺寸，则认为这是一个“特征面”，需要记录下来用于后续的局部加密处理
         if (!areAlmostEqual(value, args.bgArgs.getsizef_hmax())) {
             surfaceIndex[value].push_back(i);
         }
     }
 
+    // 同理处理线 (Curve)
     for (int i = 0; i < args.curveFieldSize.size(); ++i) {
         double value = args.curveFieldSize[i];
         if (!areAlmostEqual(value, args.bgArgs.getsizef_hmax())) {
@@ -276,16 +335,17 @@ TEST_CASE("test_aerodynamic", "[test0]")
         }
     }
 
-    //for (auto pair : surfaceIndex) {
+    // for (auto pair : surfaceIndex) {
     //    TiGER::SizingFunc::setCurveSize(bkgmPointer, pair.second[0], pair.second[1], pair.first, sizingmanager);
-    //}
+    // }
     std::map<std::string, TiGER::BoundaryCondition> mp = {
         {"WALL",      TiGER::Wall    },
         {"SYMM",      TiGER::Symmetry},
         {"FAR_FIELD", TiGER::Farfield},
     };
 
-    // anisotropic surface mesh
+    // anisotropic surface mesh 
+    // 各向异性表面网格生成
     std::cout << " ---- anisotropic surfacemesh generate begin ----" << std::endl;
 
     // TODO: 写入参数文件
@@ -345,7 +405,7 @@ TEST_CASE("test_aerodynamic", "[test0]")
                 linemesh[curveid].boundary_condition = { TiGER::BoundaryCondition::Null };
             }
 
-            // 找到这个面需要的参数
+            // 存储该面的所有边界曲线
             curves.resize(geometry.topo_surf_to_curves_[surfaceId].size());
             for (int i = 0; i < geometry.topo_surf_to_curves_[surfaceId].size(); ++i) {
                 curves[i] = geometry.curves_[geometry.topo_surf_to_curves_[surfaceId][i]];
@@ -358,7 +418,7 @@ TEST_CASE("test_aerodynamic", "[test0]")
 
                 if (iter != geometry.topo_surf_to_curves_[surfaceId].end()) {
                     linemesh[curveid].boundary_condition = { TiGER::BoundaryCondition::Wall,
-                                                            initHeight };
+                                                            initHeight };//初始层高
                 }
             }
             // matchnopush boundary
@@ -449,8 +509,13 @@ TEST_CASE("test_aerodynamic", "[test0]")
             }
         }
     }
+    
     // 剩余面做各向同性面网格
-    // curves discrete
+    
+    // ========================================================================
+    // [Stage 3] 曲线离散化 (Curve Discretization)
+    // ========================================================================
+    // 对所有几何曲线进行离散化，生成线网格（LineMesh），作为表面网格生成的边界约束
     std::cout << "\n========== STAGE 3: Curve Discretization ==========" << std::endl;
     int totalCurveNodes = 0;
     for (int curveId = 0; curveId < geometry.curves_.size(); ++curveId) {
@@ -459,11 +524,12 @@ TEST_CASE("test_aerodynamic", "[test0]")
         }
 
         double value = args.curveFieldSize[curveId];
+        // 如果曲线有指定的尺寸大小，则使用固定尺寸；否则使用全局尺寸场
         if (value != (curveId >= geometry_nobbox.curves_.size() ? args.bgArgs.getsizef_hmax() * 10
             : args.bgArgs.getsizef_hmax())) {
             size_field_const = [&](const double& x, const double& y, const double& z) {
                 return value;
-                };
+            };
             std::cout << "size: " << value << std::endl;
             TiGER::discretize_curve::PCurve_LGrid_Legacy(geometry.curves_[curveId],
                 size_field_const,
@@ -488,7 +554,11 @@ TEST_CASE("test_aerodynamic", "[test0]")
         size_t offset = allCurvesMesh.coord.size();
         allCurvesMesh.coord.insert(allCurvesMesh.coord.end(), lm.coord.begin(), lm.coord.end());
     }
-    // surface discrete
+    
+    // ========================================================================
+    // [Stage 4] 各向同性表面网格生成 (Isotropic Surface Mesh)
+    // ========================================================================
+    // // 使用 AFT (Advancing Front Technique) 算法根据边界线网格生成表面三角形网格
     std::cout << "\n========== STAGE 4: Isotropic Surface Meshing ==========" << std::endl;
     for (int surfaceId = 0; surfaceId < geometry.surfaces_.size(); ++surfaceId) {
         if (surfaceHasDiscret[surfaceId]) {
@@ -508,6 +578,9 @@ TEST_CASE("test_aerodynamic", "[test0]")
     }
     std::cout << "========================================================\n" << std::endl;
 
+    // ========================================================================
+    // [Stage 5 & 6] 表面网格合并与方向重置
+    // ========================================================================
     std::cout << "\n========== STAGE 5: Merging Surface Meshes ==========" << std::endl;
     TiGER::mergeMesh(local_surface_mesh, global_surface_mesh);
     std::cout << "Merged surface mesh nodes: " << global_surface_mesh.coords.size() << std::endl;
@@ -540,6 +613,7 @@ TEST_CASE("test_aerodynamic", "[test0]")
     // 输出 blockMark 的第一个元素
     std::cout << "Block orientation mark: " << blockMark[0] << std::endl;
     // 更新三角形面片
+    // 修正顶点存储顺序
     for (int i = 0; i < facet_list.size(); i++) {
         global_surface_mesh.tris[i][0] = facet_list[i][0];
         global_surface_mesh.tris[i][1] = facet_list[i][1];
@@ -549,6 +623,10 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::cout << "Output: output_stage6_surface_after_orient.vtk" << std::endl;
     std::cout << "=========================================================\n" << std::endl;
 
+    // ========================================================================
+    // [Stage 7] 边界条件设置 (BC Tagging)
+    // ========================================================================
+    // 将配置文件中定义的边界条件 (BC) 应用到表面网格的对应 Face ID 上
     std::cout << "\n========== STAGE 7: Set Boundary Conditions ==========" << std::endl;
     for (BC bc : args.bcInfo.vecBC) {
         std::cout << "BC [" << bc.name << "] Type: " << bc.type << " -> Faces: ";
@@ -557,6 +635,7 @@ TEST_CASE("test_aerodynamic", "[test0]")
             if (bc.type == "Fin" || bc.type == "SYMM") {
                 continue;
             }
+            // 将实体 ID 添加到边界条件映射中
             global_surface_mesh.bc.add_entity_to_boundary(i, mp[bc.type], bc.name);
         }
         std::cout << std::endl;
@@ -570,6 +649,10 @@ TEST_CASE("test_aerodynamic", "[test0]")
     TiGER::SurfaceMesh tris_boundary_mesh;
     std::vector<int> tris_boundary_point_l2g;
     
+    // ========================================================================
+    // [Stage 8] 边界层网格生成 (Prism Layer / ALM)
+    // ========================================================================
+    // 使用 ALM (Advancing Layers Method) 从表面网格向内/外各向异性生长生成棱柱网格
     std::cout << "\n========== STAGE 8: Generate Boundary Layer (Prisms) ==========" << std::endl;
     std::cout << "Boundary layer parameters:" << std::endl;
     std::cout << "  - First layer height: " << args.bdryArgs.getvgrid_step_length() << std::endl;
@@ -602,6 +685,10 @@ TEST_CASE("test_aerodynamic", "[test0]")
     out_boundary_mesh.bc = global_surface_mesh.bc;
     TiGER::VolumeMesh tetvmesh;
     
+    // ========================================================================
+    // [Stage 9] 四面体体网格生成 (Tetrahedral / Delaunay)
+    // ========================================================================
+    // 以边界层顶面为边界，生成剩余空间的四面体体网格 (约束 Delaunay 三角化)
     std::cout << "\n========== STAGE 9: Generate Tetrahedral Mesh ==========" << std::endl;
     std::cout << "Input surface for tetrahedralization:" << std::endl;
     std::cout << "  - Surface triangles: " << tris_boundary_mesh.tris.size() << std::endl;
@@ -622,6 +709,10 @@ TEST_CASE("test_aerodynamic", "[test0]")
 
     TiGER::VolumeMesh globalvmesh;
     
+    // ========================================================================
+    // [Stage 10] 体网格合并 (Merge Volume Mesh)
+    // ========================================================================
+    // 合并棱柱边界层网格和四面体内部网格，形成最终的混合网格
     std::cout << "\n========== STAGE 10: Merge Volume Meshes ==========" << std::endl;
     TiGER::mergeMesh({ prismvmesh, tetvmesh }, globalvmesh);
     
@@ -642,6 +733,10 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::cout << "Output: output_stage10_final_volume_mesh.vtk" << std::endl;
     std::cout << "===================================================\n" << std::endl;
 
+    // ========================================================================
+    // [Stage 11] 文件输出 (CGNS)
+    // ========================================================================
+    // 将最终网格和边界条件写入 CGNS 文件，供 CFD 求解器使用
     std::cout << "\n========== STAGE 11: Write CGNS File ==========" << std::endl;
     std::string cgns_path = dirName + "/" + fileName + "_CGNS.cgns";
     std::cout << "CGNS output path: " << cgns_path << std::endl;
