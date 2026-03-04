@@ -14,6 +14,7 @@ if(MSVC)
     # Disable all warnings for MSVC
     add_compile_options(/W0)
     add_compile_options(/Z7)
+    add_compile_options(/utf-8)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /Z7")
 elseif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_GNUCXX)
     # Disable all warnings for GNU compilers
@@ -27,4 +28,5 @@ endif()
 include(${CMAKE_SOURCE_DIR}/cmake/test_turbomachinery.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/test_aerodynamic.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/test_ship.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/test_base_remesh.cmake)
 

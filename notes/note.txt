@@ -1,0 +1,11 @@
+编译命令
+
+cd examples\build
+cmake ..
+cmake --build . --target base_remesh --config Release
+
+运行命令
+
+.\Release\base_remesh.exe          # 运行全部测试
+.\Release\base_remesh.exe "[loop]" # 只运行单元测试
+
