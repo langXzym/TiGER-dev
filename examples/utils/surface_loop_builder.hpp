@@ -59,6 +59,14 @@ struct BuildLoopsOptions {
     double merge_tolerance = 1e-8;     // 3D点去重容差
     double project_tolerance = 1e-6;   // 投影容差
     int max_walk_multiplier = 8;       // 防死循环上限系数
+
+    // 可选日志回调。若设置，函数在关键阶段主动汇报进度。
+    // 参数为描述当前阶段的字符串，例如：
+    //   "dedup: 1024 pts, 2048 edges"
+    //   "project: 1024 pts (eager, has_degree4)"
+    //   "walk: loop 1/2, 512 pts"
+    //   "done: 2 loops"
+    std::function<void(const std::string&)> log_fn;
 };
 
 namespace detail {
@@ -203,6 +211,13 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
         return result;
     }
 
+    if (opt.log_fn) {
+        std::ostringstream oss;
+        oss << "[1/4] dedup done: " << unique_xyz.size() << " pts, "
+            << undirected_edges.size() << " edges";
+        opt.log_fn(oss.str());
+    }
+
     // 2) 建图
     std::vector<std::vector<int>> adj(unique_xyz.size());
     for (std::set<std::pair<int, int>>::const_iterator it = undirected_edges.begin();
@@ -225,15 +240,58 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
         }
     }
 
-    // 3) 投影到UV
-    std::vector<std::array<double, 2>> unique_uv(unique_xyz.size(), std::array<double, 2>{0.0, 0.0});
-    std::array<double, 2> hint = {0.0, 0.0};
-    for (std::size_t i = 0; i < unique_xyz.size(); ++i) {
-        std::array<double, 2> uv = {0.0, 0.0};
-        project_fn(unique_xyz[i], opt.project_tolerance, hint, uv);
-        unique_uv[i] = uv;
-        hint = uv;
+    if (opt.log_fn) {
+        std::ostringstream oss;
+        oss << "[2/4] degree check passed";
+        opt.log_fn(oss.str());
     }
+
+    // 3) UV投影策略：
+    //    - 有度=4交叉点：提前全量投影（走环转角选路需要UV）
+    //    - 纯度=2图（无交叉点）：延迟到走环后按几何顺序逐环投影，
+    //      hint沿环连续传递，NURBS点反算收敛更快，可显著降低耗时。
+    bool has_degree4 = false;
+    for (std::size_t i = 0; i < result.degrees.size() && !has_degree4; ++i) {
+        if (result.degrees[i] == 4) has_degree4 = true;
+    }
+
+    std::vector<std::array<double, 2>> unique_uv(
+        unique_xyz.size(), std::array<double, 2>{0.0, 0.0});
+    std::vector<bool> uv_ready(unique_xyz.size(), false);
+    std::array<double, 2> proj_hint = {0.0, 0.0};
+
+    if (has_degree4) {
+        // 有交叉点：提前全量投影
+        if (opt.log_fn) {
+            std::ostringstream oss;
+            oss << "[3/4] projecting " << unique_xyz.size()
+                << " pts (eager, has_degree4)...";
+            opt.log_fn(oss.str());
+        }
+        for (std::size_t i = 0; i < unique_xyz.size(); ++i) {
+            project_fn(unique_xyz[i], opt.project_tolerance, proj_hint, unique_uv[i]);
+            proj_hint = unique_uv[i];
+            uv_ready[i] = true;
+        }
+        if (opt.log_fn) opt.log_fn("[3/4] projection done");
+    } else {
+        if (opt.log_fn) {
+            std::ostringstream oss;
+            oss << "[3/4] projection deferred (pure degree-2, "
+                << unique_xyz.size() << " pts will project along loop)";
+            opt.log_fn(oss.str());
+        }
+    }
+
+    // 按需投影辅助（度=4走环时转角选路使用；纯度=2时为no-op）
+    auto ensure_uv = [&](int vid) {
+        if (!uv_ready[vid]) {
+            project_fn(unique_xyz[vid], opt.project_tolerance, proj_hint, unique_uv[vid]);
+            proj_hint = unique_uv[vid];
+            uv_ready[vid] = true;
+        }
+    };
+    (void)ensure_uv; // 纯度=2时不会调用，避免编译器警告
 
     // 4) 逐边走环（每条无向边仅使用一次）
     std::set<std::pair<int, int>> unused_edges = undirected_edges;
@@ -248,6 +306,16 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
 
         const int max_steps = std::max(32, static_cast<int>(undirected_edges.size()) * opt.max_walk_multiplier);
         bool closed = false;
+
+        if (opt.log_fn) {
+            std::ostringstream oss;
+            const int total_edges = static_cast<int>(undirected_edges.size());
+            const int used_edges  = total_edges - static_cast<int>(unused_edges.size());
+            oss << "[walk] loop " << (result.loops.size() + 1)
+                << " start | seed edge (" << prev << "->" << curr << ")"
+                << " | edges used/total: " << used_edges << "/" << total_edges;
+            opt.log_fn(oss.str());
+        }
 
         for (int step = 0; step < max_steps; ++step) {
             loop_ids.push_back(curr);
@@ -280,6 +348,8 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
             int next = candidates[0];
             if (candidates.size() > 1) {
                 // 在UV平面中按最小转角选下一边，保证局部一致性
+                ensure_uv(prev);
+                ensure_uv(curr);
                 const std::array<double, 2> vin = {
                     unique_uv[curr][0] - unique_uv[prev][0],
                     unique_uv[curr][1] - unique_uv[prev][1]};
@@ -287,6 +357,7 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
                 double best_ang = std::numeric_limits<double>::max();
                 for (std::size_t c = 0; c < candidates.size(); ++c) {
                     const int cand = candidates[c];
+                    ensure_uv(cand);
                     const std::array<double, 2> vout = {
                         unique_uv[cand][0] - unique_uv[curr][0],
                         unique_uv[cand][1] - unique_uv[curr][1]};
@@ -295,6 +366,20 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
                         best_ang = ang;
                         next = cand;
                     }
+                }
+
+                if (opt.log_fn) {
+                    std::ostringstream oss;
+                    oss << "[walk]   fork at v" << curr
+                        << " (degree=" << adj[curr].size() << ")"
+                        << ": candidates=[";
+                    for (std::size_t c = 0; c < candidates.size(); ++c) {
+                        if (c) oss << ",";
+                        oss << candidates[c];
+                    }
+                    oss << "] -> chose v" << next
+                        << " (step=" << loop_ids.size() << ")";
+                    opt.log_fn(oss.str());
                 }
             }
 
@@ -333,8 +418,15 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
         loop.xyz_points.reserve(loop_ids.size());
         loop.uv_points.reserve(loop_ids.size());
 
+        // 按走环顺序投影UV：hint沿几何路径连续传递，NURBS点反算收敛快。
+        // 对度=4图（已预投影）此处为no-op，仅同步 proj_hint 以保持连续性。
         for (std::size_t i = 0; i < loop_ids.size(); ++i) {
             const int vid = loop_ids[i];
+            if (!uv_ready[vid]) {
+                project_fn(unique_xyz[vid], opt.project_tolerance, proj_hint, unique_uv[vid]);
+                uv_ready[vid] = true;
+            }
+            proj_hint = unique_uv[vid]; // 沿环更新 hint
             loop.xyz_points.push_back(unique_xyz[vid]);
             loop.uv_points.push_back(unique_uv[vid]);
         }
@@ -342,6 +434,17 @@ inline auto build_surface_loops(const std::vector<TiGER::LineMesh>& boundaries,
         loop.signed_area = detail::uv_signed_area(loop.uv_points);
         loop.abs_area = std::fabs(loop.signed_area);
         result.loops.push_back(loop);
+
+        if (opt.log_fn) {
+            std::ostringstream oss;
+            oss << "[4/4] loop " << result.loops.size()
+                << ": " << loop_ids.size() << " pts"
+                << ", abs_area=" << loop.abs_area;
+            if (!unused_edges.empty()) {
+                oss << ", remaining_edges=" << unused_edges.size();
+            }
+            opt.log_fn(oss.str());
+        }
     }
 
     if (result.loops.empty()) {
