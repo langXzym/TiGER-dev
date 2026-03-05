@@ -1,6 +1,7 @@
 #define CATCH_CONFIG_MAIN
 
 #include "catch.hpp"
+#include "endpoint_dedup.hpp"
 #include "surface_loop_builder.hpp"
 #include "tiger.h"
 
@@ -431,4 +432,115 @@ TEST_CASE("myTest", "[myTest]")
 			std::cout << s << std::endl;
 		}
 	}
+}
+
+/**
+ * @brief 端点去重算法单元测试（纯合成数据，无需几何文件）。
+ *
+ * 构造"外方环 + 内方孔"场景，相邻 LineMesh 共享端点处人为引入 1e-9 浮点偏差，
+ * 模拟 OCC 几何核分类产生的近重端点。
+ * 验证自适应去重能正确合并这些近重点，并让 DFS 找到恰好 2 个闭环。
+ */
+TEST_CASE("endpoint dedup unit", "[dedup][unit]")
+{
+	// 外环 4 条边，在相邻端点处引入 1e-9 偏差
+	TiGER::LineMesh l0, l1, l2, l3;
+	l0.coord = {{{0.0, 0.0, 0.0}}, {{4.0, 0.0, 0.0}}};
+	l1.coord = {{{4.0 + 1e-9, 0.0, 0.0}}, {{4.0, 4.0, 0.0}}}; // front 故意偏移
+	l2.coord = {{{4.0, 4.0 + 1e-9, 0.0}}, {{0.0, 4.0, 0.0}}}; // front 故意偏移
+	l3.coord = {{{0.0 + 1e-9, 4.0, 0.0}}, {{0.0, 0.0, 0.0}}}; // front 故意偏移
+
+	// 内环 4 条边，同样引入偏差
+	TiGER::LineMesh h0, h1, h2, h3;
+	h0.coord = {{{1.0, 1.0, 0.0}}, {{2.0, 1.0, 0.0}}};
+	h1.coord = {{{2.0 + 1e-9, 1.0, 0.0}}, {{2.0, 2.0, 0.0}}};
+	h2.coord = {{{2.0, 2.0 + 1e-9, 0.0}}, {{1.0, 2.0, 0.0}}};
+	h3.coord = {{{1.0 + 1e-9, 2.0, 0.0}}, {{1.0, 1.0, 0.0}}};
+
+	std::vector<TiGER::LineMesh> boundaries = {l0, l1, l2, l3, h0, h1, h2, h3};
+
+	endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+
+	std::cout << "  [unit] " << res.message << std::endl;
+	std::cout << "  merges=" << res.dedup.num_merges
+			  << "  eps="    << res.dedup.merge_tol_used
+			  << "  loops="  << res.loops.size() << std::endl;
+
+	REQUIRE(res.ok);
+	REQUIRE(res.loops.size() == 2);     // 外环 + 内环
+	REQUIRE(res.dedup.num_merges >= 6); // 至少合并了 6 对故意偏移的端点
+}
+
+/**
+ * @brief 端点去重 + 绕环检测集成测试（KCS 船体模型）。
+ *
+ * 相比 "tiger 1.5 loop check only"（使用 surface_loop_builder 固定阈值），
+ * 本测试使用自研的自适应阈值端点去重 + DFS 绕环，验证在真实模型上
+ * 所有面的绕环检测均能成功。
+ */
+TEST_CASE("tiger dedup loop check", "[dedup][loop][ship]")
+{
+	TiGER::readModelParameters readmodel_args;
+	const std::string geo_path = find_first_existing_path(
+		{"../models/ship/kcs.step", "../../models/ship/kcs.step", "models/ship/kcs.step"});
+
+	if (geo_path.empty()) {
+		WARN("No geometry file found, skip this case.");
+		return;
+	}
+
+	TiGER::Geometry Geo;
+	TiGER::readGeometry(geo_path, Geo, readmodel_args);
+
+	TiGER::CurveParameters cv_args;
+	std::vector<TiGER::LineMesh> segments(Geo.curves_.size());
+	TiGER::SizingFunction size_fn =
+		[](const double&, const double&, const double&) { return 1.0; };
+
+	for (int i = 0; i < static_cast<int>(Geo.curves_.size()); i++) {
+		TiGER::discretize_curve::PCurve_LGrid_Legacy(
+			Geo.curves_[i], size_fn, cv_args, segments[i]);
+	}
+
+	// 为每个面复制一份边界 LineMesh（避免就地修改影响其他测试）
+	std::vector<std::vector<TiGER::LineMesh>> sf_boundary(Geo.surfaces_.size());
+	for (int i = 0; i < static_cast<int>(Geo.topo_surf_to_curves_.size()); i++) {
+		for (int j = 0; j < static_cast<int>(Geo.topo_surf_to_curves_[i].size()); j++) {
+			sf_boundary[i].push_back(segments[Geo.topo_surf_to_curves_[i][j]]);
+		}
+	}
+
+	auto t0 = std::chrono::high_resolution_clock::now();
+
+	int failed       = 0;
+	int total_merges = 0;
+
+	for (int i = 0; i < static_cast<int>(Geo.surfaces_.size()); i++) {
+		std::cout << "  [dedup] Face " << i
+				  << " (curves=" << sf_boundary[i].size() << ")";
+
+		endpoint_dedup::LoopDetectionResult res =
+			endpoint_dedup::detect_loops(sf_boundary[i]);
+
+		total_merges += res.dedup.num_merges;
+
+		if (!res.ok) {
+			std::cout << "  FAILED: " << res.message << std::endl;
+			++failed;
+		} else {
+			std::cout << "  ok | loops=" << res.loops.size()
+					  << "  merges=" << res.dedup.num_merges
+					  << "  eps="    << res.dedup.merge_tol_used
+					  << "  pts="    << res.dedup.canonical_coords.size()
+					  << std::endl;
+		}
+	}
+
+	auto t1 = std::chrono::high_resolution_clock::now();
+	std::chrono::duration<double> elapsed = t1 - t0;
+	std::cout << "Dedup+loop elapsed: " << elapsed.count() << "s\n"
+			  << "Total endpoint merges: " << total_merges << "\n"
+			  << "Failed faces: " << failed << std::endl;
+
+	REQUIRE(failed == 0);
 }
