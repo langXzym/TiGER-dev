@@ -10,3 +10,5 @@ cmake --build . --target base_remesh --config Release
 .\Release\base_remesh.exe "[loop]" # 只运行单元测试
 .\Release\base_remesh.exe "[myTest]"
 
+/create-instructions # 创建指令
+在生成或修改文件涉及的字符数较多时，请分段执行。每次生成最多200~300行文件。
