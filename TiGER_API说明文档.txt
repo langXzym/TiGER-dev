@@ -1,0 +1,5162 @@
+TiGER-API 说明⽂档
+2025年6⽉
+TiGER-API 说明文档目录
+一、 几何模块
+二、 尺寸场
+1.1 Read_Model
+▸
+1.2 PSurf_Tessellate_DT
+▸
+1.3 PSurf_Tessellate_DT
+▸
+1.4 PCurve_MapReal2Normal
+▸
+1.5 PCurve_MapNormal2Real
+▸
+1.6 trimCurve
+▸
+1.7 PCurve_ProcessComplex
+▸
+1.8 PCurve_ProcessOverlap
+▸
+1.9 PSurf_CreateBoundingBox
+▸
+1.10 PSurf_Merge
+▸
+1.11 PSurf_Preprocess_Binary
+▸
+1.12 PSurf_Sample_Binary
+▸
+1.13 PSurf_ConvertIGES2STEP
+▸
+1.14 PSurf_ExportSTEP
+▸
+2.1 addSizingHandler
+▸
+2.2 removeSizingHandler
+▸
+2.3 enableSizingHandler
+▸
+2.4 disableSizingHandler
+▸
+2.5 querySizingHandlerValid
+▸
+2.6 initBackGroundMeshObject
+▸
+2.7 initSource
+▸
+2.8 initUniformSize
+▸
+2.9 initUserDefinedSize
+▸
+2.10 setCurveSize
+▸
+2.11 setSurfaceSize
+▸
+2.12 setPartSize
+▸
+2.13 exportBackgroundMesh
+▸
+▸ 2.14 exportBackgroundMeshToVTK
+三、 连续表面网格生成
+四、 离散表面网格生成
+五、 附面层
+六、 结构化体网格
+2.15 getSizingFunction
+▸
+2.16 getSizingValue
+▸
+2.17 initialBackgroundMeshFromVTK
+▸
+2.18 initialBackgroundMeshFromSurfaceMesh
+▸
+3.1 PCurve_LGrid_Legacy
+▸
+3.2 PCurve_LGrid_Partial
+▸
+3.3 PCurve_LGrid_Dimension
+▸
+3.4 PCurve_LGrid_Tanh
+▸
+3.5 PCurve_LGrid_Geometric
+▸
+3.6 PCurve_LGrid_Shape
+▸
+3.7 PCurve_LGrid_Automatic
+▸
+3.8 PSurf_TGrid_AFT
+▸
+3.9 PSurf_TGrid_AFLR
+▸
+3.10 PSurf_QGrid_AFLR
+▸
+3.11 VSurf_TGrid_AFT
+▸
+3.12 VSurf_TGrid_Triangulate
+▸
+3.13 PSurf_QGrid_Paving
+▸
+3.14 PSurf_QGrid_Paving
+▸
+3.15 VSurf_QGrid_Paving
+▸
+3.16 PSurf_QGrid_Submap
+▸
+3.17 VSurf_QGrid_Submap
+▸
+3.18 PSurf_TGrid_AFT
+▸
+4.1 TMeshSurf_TriangulateLoop
+▸
+4.2 TGrid_Opt
+▸
+4.3 TGrid_Repair
+▸
+5.1 PGrid_ALM
+▸
+5.2 PTGrid_ALM
+▸
+5.3 PTGrid_Opt
+▸
+▸ 5.4 HexGrid_ALM
+七、 四面体网格
+八、 工具模块
+6.1 HexGrid_Extrude2D
+▸
+6.2 HexGrid_Extrude3D
+▸
+6.3 HexGrid_Sweep
+▸
+6.4 HexGrid_Map
+▸
+7.1 PolyGrid_Dual
+▸
+7.2 TetGrid_Constrained
+▸
+7.3 TQGrid_TetGrid_DT
+▸
+7.4 TetGrid_Opt
+▸
+7.5 TetGrid_Adaptation
+▸
+8.1 getAABB
+▸
+8.2 getAABB
+▸
+8.3 getBBoxDiag
+▸
+8.4 readCGNS
+▸
+8.5 readCGNS
+▸
+8.6 writeCGNS
+▸
+8.7 writeCGNS
+▸
+8.8 writeCGNS
+▸
+8.9 classifyFacets
+▸
+8.10 createGeometryCurve
+▸
+8.11 createGeometrySurface
+▸
+8.12 deformMesh
+▸
+8.13 projectMesh
+▸
+8.14 deleteFaces
+▸
+8.15 deleteHangingFaces
+▸
+8.16 deleteIsolatedPoints
+▸
+8.17 detectPointDuplicates
+▸
+8.18 getFeatureEdges
+▸
+8.19 getFeatureEdges
+▸
+8.20 getFeatureEdges
+▸
+8.21 getFeatureEdges
+▸
+▸ 8.22 getFeatureEdges
+类参考
+8.23 getFeatureEdges
+▸
+8.24 markSurfaceMesh
+▸
+8.25 markSurfaceMesh
+▸
+8.26 markSurfaceMesh
+▸
+8.27 markSurfaceMesh
+▸
+8.28 mergeElements
+▸
+8.29 mergeMesh
+▸
+8.30 mergeMesh
+▸
+8.31 readMesh
+▸
+8.32 readMesh
+▸
+8.33 writeMesh
+▸
+8.34 writeMesh
+▸
+8.35 writeMesh
+▸
+8.36 writeMesh
+▸
+8.37 writeMesh
+▸
+8.38 pathInfo
+▸
+8.39 sweptPrism
+▸
+8.40 prismToTetra
+▸
+8.41 pyramidSurface
+▸
+8.42 convertQuadsToTris
+▸
+8.43 resetOrientations
+▸
+8.44 resetOrientations
+▸
+8.45 resetOrientations
+▸
+8.46 subdivideGrid
+▸
+8.47 tigerAbout
+▸
+C1 GeometryCurve
+▸
+C2 GeometrySurface
+▸
+C3 Geometry
+▸
+C4 readModelParameters
+▸
+C5 generateStlParameters
+▸
+C6 generateStlDTParameters
+▸
+C7 CurveBParameters
+▸
+▸ C8 SizeField
+C9 SizefieldType
+▸
+C10 Functionsizefield
+▸
+C11 Constsizefield
+▸
+C12 PointSource
+▸
+C13 LineSource
+▸
+C14 TriangleSource
+▸
+C15 CubicSource
+▸
+C16 CylinderSource
+▸
+C17 SphereSource
+▸
+C18 EllipsoidSource
+▸
+C19 PrismSource
+▸
+C20 PolygonSource
+▸
+C21 GeneralsSource
+▸
+C22 BoundarySource
+▸
+C23 CurveSource
+▸
+C24 CircleSource
+▸
+C25 BackgroundSizefield
+▸
+C26 SizingManager
+▸
+C27 SourceParameters
+▸
+C28 FunctionsizefieldParameters
+▸
+C29 PointSourceParameters
+▸
+C30 LineSourceParameters
+▸
+C31 TriangleSourceParameters
+▸
+C32 CubicSourceParameters
+▸
+C33 CylinderSourceParameters
+▸
+C34 CircleSourceParameters
+▸
+C35 SphereSourceParameters
+▸
+C36 EllipsoidSourceParameters
+▸
+C37 PolygonSourceParameters
+▸
+C38 PrismSourceParameters
+▸
+C39 CurveSourceParameters
+▸
+C40 BackGroundParameters
+▸
+C41 BoundaryParameters
+▸
+▸ C42 CurveParameters
+C43 CurveParametersDimension
+▸
+C44 CurveParametersShape
+▸
+C45 CurveParametersGeometric
+▸
+C46 CurveParametersTanh
+▸
+C47 CurveParametersGrowth
+▸
+C48 IsotropicSurfaceParametersTri
+▸
+C49 AnisotropicSurfaceParametersTri
+▸
+C50 DtSingleSurfaceParameters
+▸
+C51 TriangleDealunay
+▸
+C52 TMeshSurfParameter
+▸
+C53 TMeshSurfRemeshParameter
+▸
+C54 BoundaryCondition
+▸
+C55 BoundaryConditionMap
+▸
+C56 SurfaceBoundaryCondition
+▸
+C57 LineMesh
+▸
+C58 SurfaceMesh
+▸
+C59 VolumeMesh
+▸
+C60 ParallelVolumeMesh
+▸
+C61 BoundaryLayerParameters
+▸
+C62 ExtrudeParameters
+▸
+▸ C63 TetrahedraParameters
+⼀、 ⼏何模块
+1.1 Read_Model
+Tiger_API void Read_Model(const std::string &filename,
+                          TiGER::Geometry &geometry,
+                          const readModelParameters &args);
+功能：
+读取⼏何到内存中
+输⼊参数
+参数名
+类型
+描述
+filename
+const std::string &
+读⼊⽂件名，
+⽀持多种⼏何⽂件格式。
+args
+const readModelParameters &
+读取⼏何时使⽤的参数，
+可以包含解析精度、
+坐标变换等设置。
+输出参数
+参数名
+类型
+描述
+geometry
+TiGER::Geometry &
+加载后的⼏何数据对象。
+说明：
+该函数从指定的⽂件中读取⼏何数据，并将其加载到内存中的⼏何对象中。⽀持的⽂件格式包括 stp, igs, step, iges等。
+代码⽰例
+    //输入模型文件名（含路径）
+    std::string filename;
+    //输出读取文件后生成的几何对象
+    TiGER::Geometry geometry;
+    //输入模型的配置参数结构体，不设置则为默认参数
+    readModelParameters args;
+    /*
+        args.setheal(39);
+        args.setsetbool_flag(false);
+        ···
+    */
+    TiGER::Read_Model(filename, geometry, args);
+    /*...*/
+1.2 PSurf_Tessellate_DT
+Tiger_API void PSurf_Tessellate_DT(TiGER::Geometry &geometry,
+                                   TiGER::SurfaceMesh &surfaceOut,
+                                   TiGER::generateStlParameters &arg_stl);
+功能：
+⽣成STL（离散背景⽹格）
+输⼊参数
+参数名
+类型
+描述
+geometry
+TiGER::Geometry &
+⼏何⽂件，
+包含需要离散化的⼏何对象。
+arg_stl
+TiGER::generateStlParameters &
+离散化的相关参数，
+如⽹格尺⼨、精度等。
+输出参数
+参数名
+类型
+描述
+surfaceOut
+TiGER::SurfaceMesh &
+⽣成的STL⾯⽹格。
+说明：
+该函数将输⼊的⼏何对象进⾏离散化，⽣成STL格式的⽹格数据（主要是⾯⽹格），⽤于后续的⽹格⽣成或可视化。
+1.3 PSurf_Tessellate_DT
+Tiger_API void PSurf_Tessellate_DT(TiGER::Geometry &geometry,
+                                   TiGER::SurfaceMesh &surfaceOut,
+                                   TiGER::generateStlDTParameters &arg_stldt);
+功能：
+⽣成带有DT优化的STL（离散背景⽹格）
+输⼊参数
+参数名
+类型
+描述
+geometry
+TiGER::Geometry &
+⼏何⽂件，
+包含需要离散化的⼏何对象。
+arg_stldt
+TiGER::generateStlDTParameters &
+离散化和DT优化的相关参数。
+输出参数
+参数名
+类型
+描述
+surfaceOut
+TiGER::SurfaceMesh &
+⽣成的优化后的STL⾯⽹格。
+说明：
+该函数⽣成STL⽹格并对⽹格进⾏DT优化，适⽤于⼀些需要进⾏⾼效⽹格处理的情况。
+1.4 PCurve_MapReal2Normal
+Tiger_API void PCurve_MapReal2Normal(std::shared_ptr<GeometryCurve> curve,
+                                     double &real,
+                                     double &normal);
+功能：
+将真实参数映射到法向量曲线 该函数将实际参数区间中的参数值映射为标准归⼀化区间内的值。
+输⼊参数
+参数名
+类型
+描述
+curve
+std::shared_ptr<GeometryCurve>
+曲线对象。
+real
+double &
+真实参数值。
+输出参数
+参数名
+类型
+描述
+normal
+double &
+法向量值。
+说明：
+该函数根据给定的曲线和真实参数，将其映射到法向量曲线。
+1.5 PCurve_MapNormal2Real
+Tiger_API void PCurve_MapNormal2Real(std::shared_ptr<GeometryCurve> curve,
+                                     double &real,
+                                     double &normal);
+功能：
+将法向量映射到真实参数曲线 该函数将归⼀化区间内的值映射为实际参数区间的参数值。
+输⼊参数
+参数名
+类型
+描述
+curve
+std::shared_ptr<GeometryCurve>
+曲线对象。
+normal
+double &
+法向量值。
+输出参数
+参数名
+类型
+描述
+real
+double &
+对应的真实参数值。
+说明：
+该函数根据给定的曲线和法向量，将其映射到真实参数曲线。
+1.6 trimCurve
+Tiger_API std::shared_ptr<GeometryCurve> trimCurve(std::shared_ptr<GeometryCurve> curve,
+                                                   double &real1,
+                                                   double &real2);
+功能：
+修剪曲线为有效的曲线段
+输⼊参数
+参数名
+类型
+描述
+curve
+std::shared_ptr<GeometryCurve>
+原始曲线对象。
+real1
+double &
+曲线的起始参数。
+real2
+double &
+曲线的结束参数。
+返回值
+类型
+描述
+std::shared_ptr<GeometryCurve>
+修剪后的曲线对象。
+说明：
+该函数对给定的曲线进⾏修剪，并返回修剪后的曲线段。
+1.7 PCurve_ProcessComplex
+Tiger_API void PCurve_ProcessComplex(TiGER::Geometry &Geo);
+功能：
+处理复杂曲线
+输⼊参数
+参数名
+类型
+描述
+Geo
+TiGER::Geometry &
+⼏何数据，
+会根据复杂曲线处理需要对其进
+⾏修改。
+输出参数
+参数名
+类型
+描述
+Geo
+TiGER::Geometry &
+⼏何数据，
+会根据复杂曲线处理需要对其进
+⾏修改。
+说明：
+该函数对复杂曲线进⾏处理，主要⽤于处理⼏何数据中的特殊情况或⾮标准曲线。
+1.8 PCurve_ProcessOverlap
+Tiger_API void PCurve_ProcessOverlap(TiGER::Geometry &Geo, double tolerance, int numSample);
+功能：
+处理重复线
+输⼊参数
+参数名
+类型
+描述
+Geo
+TiGER::Geometry &
+⼏何数据，
+会根据复杂重复线处理需要对其进
+参数名
+类型
+描述
+⾏修改。
+tolerance
+double
+容差阈值，
+⼩于阈值的曲线将会被处理。
+numSample
+int
+采样点数量。
+输出参数
+参数名
+类型
+描述
+Geo
+TiGER::Geometry &
+⼏何数据，
+会根据复杂重复线处理需要对其进
+⾏修改。
+说明：
+该函数对重复线进⾏处理，主要⽤于处理iges数据
+1.9 PSurf_CreateBoundingBox
+Tiger_API Geometry PSurf_CreateBoundingBox(const std::array<double, 3> &center,
+                                           const std::array<double, 3> &dimensions);
+功能：
+创建包围盒
+输⼊参数
+参数名
+类型
+描述
+center
+const std::array<double, 3> &
+中⼼点坐标。
+dimensions
+const std::array<double, 3> &
+包围盒的尺⼨（⻓、宽、⾼）。
+返回值
+类型
+描述
+Geometry
+创建的包围盒对象。
+说明：
+该函数根据给定的中⼼点和尺⼨创建⼀个包围盒（⽴⽅体），可⽤于计算⼏何物体的边界。
+1.10 PSurf_Merge
+Tiger_API Geometry PSurf_Merge(const Geometry &geom1, const Geometry &geom2);
+功能：
+合并两个⼏何对象
+输⼊参数
+参数名
+类型
+描述
+geom1
+const Geometry &
+第⼀个⼏何对象。
+参数名
+类型
+描述
+geom2
+const Geometry &
+第⼆个⼏何对象。
+返回值
+类型
+描述
+Geometry
+合并后的⼏何对象。
+说明：
+该函数将两个⼏何对象合并为⼀个新的⼏何对象，适⽤于处理复杂的⼏何形状组合。
+1.11 PSurf_Preprocess_Binary
+Tiger_API void PSurf_Preprocess_Binary(
+    std::shared_ptr<GeometrySurface> &surface,
+    const std::vector<LineMesh> &boundary_segments,
+    LineMesh &Loop_in,
+    std::map<std::array<double, 3>, std::array<double, 3>> &para2phy);
+功能：
+离散表⾯处理预处理
+输⼊参数
+参数名
+类型
+描述
+surface
+std::shared_ptr<GeometrySurface> &
+需要离散化的⼏何表⾯。
+boundary_segments
+const std::vector<LineMesh> &
+表⾯边界的线⽹格。
+输出参数
+参数名
+类型
+描述
+surface
+std::shared_ptr<GeometrySurface> &
+需要离散化的⼏何表⾯。
+Loop_in
+LineMesh &
+表⽰表⾯边界的循环线⽹格。
+para2phy
+std::map<std::array<double, 3>,
+std::array<double, 3>> &
+映射参数与物理位置的关系。
+说明：
+该函数在离散化表⾯之前进⾏预处理，计算表⾯上的边界线⽹格和映射关系。
+1.12 PSurf_Sample_Binary
+Tiger_API void PSurf_Sample_Binary(std::shared_ptr<GeometrySurface> &surface,
+                                   TiGER::generateStlDTParameters &arg_stldt,
+                                   LineMesh &Loop_in);
+功能：
+离散表⾯采样
+输⼊参数
+参数名
+类型
+描述
+surface
+std::shared_ptr<GeometrySurface> &
+需要离散化的⼏何表⾯。
+arg_stldt
+TiGER::generateStlDTParameters &
+离散化的相关参数。
+Loop_in
+LineMesh &
+表⽰表⾯边界的循环线⽹格。
+输出参数
+参数名
+类型
+描述
+surface
+std::shared_ptr<GeometrySurface> &
+需要离散化的⼏何表⾯。
+Loop_in
+LineMesh &
+表⽰表⾯边界的循环线⽹格。
+说明：
+离散化表⾯并进⾏采样，⽣成适合的⽹格数据。
+1.13 PSurf_ConvertIGES2STEP
+Tiger_API int PSurf_ConvertIGES2STEP(const std::string &igesFileName,
+                                     const std::string &stepFileName);
+功能：
+将IGES⽂件转换为STEP⽂件
+输⼊参数
+参数名
+类型
+描述
+igesFileName
+const std::string &
+输⼊的IGES⽂件名。
+stepFileName
+const std::string &
+输出的STEP⽂件名（含路径）。
+返回值
+类型
+描述
+int
+转换是否成功，成功返回0，失败返回⾮0值。
+说明：
+该函数将⼀个IGES格式的⽂件转换为STEP格式，通常⽤于CAD系统之间的数据交换。
+1.14 PSurf_ExportSTEP
+Tiger_API int PSurf_ExportSTEP(Geometry &geom, const std::string &FileName);
+功能：
+将⼏何结构导出为STEP⽂件
+输⼊参数
+参数名
+类型
+描述
+geom
+Geometry &
+⼏何数据结构。
+参数名
+类型
+描述
+FileName
+const std::string &
+输出的STEP⽂件名（含路径）。
+返回值
+类型
+描述
+int
+写⼊是否成功。成功返回0，失败将打印错误信息并返回0（当前实现不区分返回值，
+可扩展）。
+说明：
+该函数接收⼀个包含⼏何⾯的Geometry结构体，通过STEPControl_Writer写⼊STEP⽂件。⽤于将⾃定义⼏何数据导出为标
+准STEP格式。
+# ⼆、尺⼨场 {#⼆-尺⼨场 }
+2.1 addSizingHandler
+Tiger_API void addSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+向尺⼨场管理器中插⼊指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+指定⽹格源的指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.2 removeSizingHandler
+Tiger_API void removeSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+从尺⼨场管理器中删除指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待删除的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.3 enableSizingHandler
+Tiger_API void enableSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+启⽤尺⼨场管理器中的指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待启⽤的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.4 disableSizingHandler
+Tiger_API void disableSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+禁⽤尺⼨场管理器中的指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待禁⽤的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.5 querySizingHandlerValid
+Tiger_API bool querySizingHandlerValid(const Handler &handle, SizingManager &manager);
+功能：
+查询尺⼨场管理器中的指定源是否有效
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待查询的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+2.6 initBackGroundMeshObject
+Tiger_API Handler initBackGroundMeshObject(const BackGroundParameters &args);
+功能：
+初始化背景⽹格尺⼨场
+输⼊参数
+参数名
+类型
+描述
+args
+const BackGroundParameters &
+背景⽹格参数配置
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+2.7 initSource
+Tiger_API Handler initSource(const SourceParameters &args);
+功能：
+初始化指定类型的⽹格源尺⼨场
+输⼊参数
+参数名
+类型
+描述
+args
+const SourceParameters &
+不同类型⽹格源参数配置
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+说明：
+根据传⼊的⽹格源的类型，⾃适应⽣成对应的⽹格源。
+2.8 initUniformSize
+Tiger_API Handler initUniformSize(double size);
+功能：
+初始化常量尺⼨场
+输⼊参数
+参数名
+类型
+描述
+size
+double
+全局统⼀尺⼨值
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+2.9 initUserDefinedSize
+Tiger_API Handler initUserDefinedSize(const SizingFunction &func);
+功能：
+初始化⽤⼾⾃定义尺⼨场
+输⼊参数
+参数名
+类型
+描述
+func
+const SizingFunction &
+⽤⼾定义的尺⼨计算函数
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+2.10 setCurveSize
+Tiger_API void setCurveSize(const Handler &handler,
+                            const unsigned int &id,
+                            const double &size,
+                            SizingManager &manager);
+功能：
+设置曲线尺⼨值
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+⽬标尺⼨场指针
+id
+const unsigned int &
+曲线ID
+size
+const double &
+⽬标尺⼨值
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+2.11 setSurfaceSize
+Tiger_API void setSurfaceSize(const Handler &handler,
+                              const unsigned int &id,
+                              const double &size,
+                              SizingManager &manager);
+功能：
+设置曲⾯尺⼨值
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+⽬标尺⼨场指针
+id
+const unsigned int &
+曲⾯ID
+size
+const double &
+⽬标尺⼨值
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+2.12 setPartSize
+Tiger_API void setPartSize(const Handler &handler,
+                           const std::string &name,
+                           const double &size,
+                           SizingManager &manager);
+功能：
+设置部件尺⼨值
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+⽬标尺⼨场指针
+name
+const std::string &
+部件名称
+size
+const double &
+⽬标尺⼨值
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+说明：
+暂时不可⽤
+2.13 exportBackgroundMesh
+Tiger_API SurfaceMesh exportBackgroundMesh(const Handler &handler);
+功能：
+返回背景⽹格源中的离散背景⽹格
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+背景⽹格尺⼨场智能指针，
+需确保指向有效BackgroundSizeField实例
+返回值
+类型
+描述
+包含离散化背景尺⼨场的三⻆曲⾯⽹格
+2.14 exportBackgroundMeshToVTK
+Tiger_API void exportBackgroundMeshToVTK(const std::string &filePath, const Handler &handler);
+功能：
+将指定的背景⽹格源中的离散背景⽹格导出为VTK格式⽂件
+输⼊参数
+参数名
+类型
+描述
+filePath
+const std::string &
+输出⽂件路径
+handler
+const Handler &
+背景⽹格尺⼨场智能指针，
+需确保指向有效BackgroundSizeField实例
+2.15 getSizingFunction
+Tiger_API SizingFunction getSizingFunction(SizingManager &manager);
+功能：
+获取尺⼨场查询函数对象
+输⼊参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+返回值
+类型
+描述
+SizingFunction
+尺⼨查询函数对象
+2.16 getSizingValue
+Tiger_API double getSizingValue(const double &x,
+                                const double &y,
+                                const double &z,
+                                SizingManager &manager);
+功能：
+获取指定空间位置处的综合尺⼨值
+输⼊参数
+参数名
+类型
+描述
+x
+const double &
+查询点的X坐标
+y
+const double &
+查询点的Y坐标
+z
+const double &
+查询点的Z坐标
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+返回值
+类型
+描述
+double
+计算得到的综合尺⼨值
+说明：
+计算过程： - 综合所有激活源在该点的影响 - 考虑各尺⼨源的权重和衰减关系 - 返回最优尺⼨建议值
+2.17 initialBackgroundMeshFromVTK
+Tiger_API int initialBackgroundMeshFromVTK(const std::string &filePath, Handler &bkgSizefield);
+功能：
+根据给定的路径从给定的vtk⽂件中恢复背景尺⼨场
+输⼊参数
+参数名
+类型
+描述
+filePath
+const std::string &
+给定的vtk⽂件的路径
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+输出参数
+参数名
+类型
+描述
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+返回值
+类型
+描述
+int
+- 0 成功导⼊背景⽹格 - -1 给定路径的vtk⽂件不存在 - -2
+指定的vtk⽂件中不含有背景⽹格插值
+2.18 initialBackgroundMeshFromSurfaceMesh
+Tiger_API int initialBackgroundMeshFromSurfaceMesh(const TiGER::SurfaceMesh &surf,
+                                                   Handler &bkgSizefield);
+功能：
+根据给定的表⾯⽹格中恢复背景尺⼨场
+输⼊参数
+参数名
+类型
+描述
+surf
+const TiGER::SurfaceMesh &
+给定的背景⽹格
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+输出参数
+参数名
+类型
+描述
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+返回值
+类型
+描述
+int
+- 0 成功导⼊背景⽹格 - 2 指定的SurfaceMesh中不含有背景⽹格插值
+⼆、 尺⼨场
+2.1 addSizingHandler
+Tiger_API void addSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+向尺⼨场管理器中插⼊指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+指定⽹格源的指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.2 removeSizingHandler
+Tiger_API void removeSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+从尺⼨场管理器中删除指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待删除的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.3 enableSizingHandler
+Tiger_API void enableSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+启⽤尺⼨场管理器中的指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待启⽤的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.4 disableSizingHandler
+Tiger_API void disableSizingHandler(const Handler &handle, SizingManager &manager);
+功能：
+禁⽤尺⼨场管理器中的指定⽹格源
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待禁⽤的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+2.5 querySizingHandlerValid
+Tiger_API bool querySizingHandlerValid(const Handler &handle, SizingManager &manager);
+功能：
+查询尺⼨场管理器中的指定源是否有效
+输⼊参数
+参数名
+类型
+描述
+handle
+const Handler &
+待查询的⽹格源指针
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+2.6 initBackGroundMeshObject
+Tiger_API Handler initBackGroundMeshObject(const BackGroundParameters &args);
+功能：
+初始化背景⽹格尺⼨场
+输⼊参数
+参数名
+类型
+描述
+args
+const BackGroundParameters &
+背景⽹格参数配置
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+2.7 initSource
+Tiger_API Handler initSource(const SourceParameters &args);
+功能：
+初始化指定类型的⽹格源尺⼨场
+输⼊参数
+参数名
+类型
+描述
+args
+const SourceParameters &
+不同类型⽹格源参数配置
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+说明：
+根据传⼊的⽹格源的类型，⾃适应⽣成对应的⽹格源。
+2.8 initUniformSize
+Tiger_API Handler initUniformSize(double size);
+功能：
+初始化常量尺⼨场
+输⼊参数
+参数名
+类型
+描述
+size
+double
+全局统⼀尺⼨值
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+2.9 initUserDefinedSize
+Tiger_API Handler initUserDefinedSize(const SizingFunction &func);
+功能：
+初始化⽤⼾⾃定义尺⼨场
+输⼊参数
+参数名
+类型
+描述
+func
+const SizingFunction &
+⽤⼾定义的尺⼨计算函数
+返回值
+类型
+描述
+初始化完成后的尺⼨场指针
+2.10 setCurveSize
+Tiger_API void setCurveSize(const Handler &handler,
+                            const unsigned int &id,
+                            const double &size,
+                            SizingManager &manager);
+功能：
+设置曲线尺⼨值
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+⽬标尺⼨场指针
+id
+const unsigned int &
+曲线ID
+size
+const double &
+⽬标尺⼨值
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+2.11 setSurfaceSize
+Tiger_API void setSurfaceSize(const Handler &handler,
+                              const unsigned int &id,
+                              const double &size,
+                              SizingManager &manager);
+功能：
+设置曲⾯尺⼨值
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+⽬标尺⼨场指针
+id
+const unsigned int &
+曲⾯ID
+size
+const double &
+⽬标尺⼨值
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+2.12 setPartSize
+Tiger_API void setPartSize(const Handler &handler,
+                           const std::string &name,
+                           const double &size,
+                           SizingManager &manager);
+功能：
+设置部件尺⼨值
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+⽬标尺⼨场指针
+name
+const std::string &
+部件名称
+size
+const double &
+⽬标尺⼨值
+manager
+SizingManager &
+尺⼨场管理器
+输出参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器
+说明：
+暂时不可⽤
+2.13 exportBackgroundMesh
+Tiger_API SurfaceMesh exportBackgroundMesh(const Handler &handler);
+功能：
+返回背景⽹格源中的离散背景⽹格
+输⼊参数
+参数名
+类型
+描述
+handler
+const Handler &
+背景⽹格尺⼨场智能指针，
+需确保指向有效BackgroundSizeField实例
+返回值
+类型
+描述
+包含离散化背景尺⼨场的三⻆曲⾯⽹格
+2.14 exportBackgroundMeshToVTK
+Tiger_API void exportBackgroundMeshToVTK(const std::string &filePath, const Handler &handler);
+功能：
+将指定的背景⽹格源中的离散背景⽹格导出为VTK格式⽂件
+输⼊参数
+参数名
+类型
+描述
+filePath
+const std::string &
+输出⽂件路径
+handler
+const Handler &
+背景⽹格尺⼨场智能指针，
+需确保指向有效BackgroundSizeField实例
+2.15 getSizingFunction
+Tiger_API SizingFunction getSizingFunction(SizingManager &manager);
+功能：
+获取尺⼨场查询函数对象
+输⼊参数
+参数名
+类型
+描述
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+返回值
+类型
+描述
+SizingFunction
+尺⼨查询函数对象
+2.16 getSizingValue
+Tiger_API double getSizingValue(const double &x,
+                                const double &y,
+                                const double &z,
+                                SizingManager &manager);
+功能：
+获取指定空间位置处的综合尺⼨值
+输⼊参数
+参数名
+类型
+描述
+x
+const double &
+查询点的X坐标
+y
+const double &
+查询点的Y坐标
+z
+const double &
+查询点的Z坐标
+manager
+SizingManager &
+尺⼨场管理器(包含所有激活的源)
+返回值
+类型
+描述
+double
+计算得到的综合尺⼨值
+说明：
+计算过程： - 综合所有激活源在该点的影响 - 考虑各尺⼨源的权重和衰减关系 - 返回最优尺⼨建议值
+2.17 initialBackgroundMeshFromVTK
+Tiger_API int initialBackgroundMeshFromVTK(const std::string &filePath, Handler &bkgSizefield);
+功能：
+根据给定的路径从给定的vtk⽂件中恢复背景尺⼨场
+输⼊参数
+参数名
+类型
+描述
+filePath
+const std::string &
+给定的vtk⽂件的路径
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+输出参数
+参数名
+类型
+描述
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+返回值
+类型
+描述
+int
+- 0 成功导⼊背景⽹格 - -1 给定路径的vtk⽂件不存在 - -2
+指定的vtk⽂件中不含有背景⽹格插值
+2.18 initialBackgroundMeshFromSurfaceMesh
+Tiger_API int initialBackgroundMeshFromSurfaceMesh(const TiGER::SurfaceMesh &surf,
+                                                   Handler &bkgSizefield);
+功能：
+根据给定的表⾯⽹格中恢复背景尺⼨场
+输⼊参数
+参数名
+类型
+描述
+surf
+const TiGER::SurfaceMesh &
+给定的背景⽹格
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+输出参数
+参数名
+类型
+描述
+bkgSizefield
+Handler &
+指向BackgroundSizeField实例的指针
+返回值
+类型
+描述
+int
+- 0 成功导⼊背景⽹格 - 2 指定的SurfaceMesh中不含有背景⽹格插值
+三、 连续表⾯⽹格⽣成
+3.1 PCurve_LGrid_Legacy
+Tiger_API void PCurve_LGrid_Legacy(const std::shared_ptr<TiGER::GeometryCurve> curve,
+                                   const SizingFunction &sizefield,
+                                   const TiGER::CurveParameters &args,
+                                   TiGER::LineMesh &segments);
+功能：
+根据尺⼨场离散曲线
+输⼊参数
+参数名
+类型
+描述
+curve
+const
+std::shared_ptr<TiGER::GeometryCurve>
+⼏何曲线对象，
+⼀条⾸尾相连的⼏何曲线。
+`GeometryCurve`
+为⾮公开曲线结构
+sizefield
+const SizingFunction &
+尺⼨场，
+⽤于控制离散化⽹格的⼤⼩
+args
+const TiGER::CurveParameters &
+样条曲线的参数设置
+输出参数
+参数名
+类型
+描述
+segments
+TiGER::LineMesh &
+存储离散化后的⽹格数据
+说明：
+根据尺⼨场离散单条⼏何曲线，主要作⽤是将曲线  curve  离散化为⽹格，通过尺⼨函数控制⽹格的⼤⼩，并将结果返
+回到  segments  结构中
+3.2 PCurve_LGrid_Partial
+Tiger_API void PCurve_LGrid_Partial(const std::shared_ptr<TiGER::GeometryCurve> curve,
+                                    const std::array<double, 3> StartPt,
+                                    const std::array<double, 3> EndPt,
+                                    const SizingFunction &sizefield,
+                                    const TiGER::CurveParameters &args,
+                                    TiGER::LineMesh &segments);
+功能：
+根据尺⼨场离散曲线的部分曲线段
+输⼊参数
+参数名
+类型
+描述
+curve
+const
+std::shared_ptr<TiGER::GeometryCurve>
+⼏何曲线对象，
+⼀条⾸尾相连的⼏何曲线。
+`GeometryCurve`
+为⾮公开曲线结构
+StartPt
+const std::array<double, 3>
+曲线段⾸端点
+EndPt
+const std::array<double, 3>
+曲线段末端点
+sizefield
+const SizingFunction &
+尺⼨场，
+⽤于控制离散化⽹格的⼤⼩
+args
+const TiGER::CurveParameters &
+样条曲线的参数设置
+输出参数
+参数名
+类型
+描述
+segments
+TiGER::LineMesh &
+存储离散化后的⽹格数据
+说明：
+根据尺⼨场离散单条⼏何曲线的部分曲线段，主要作⽤是将⼀段曲线  curve  离散化为⽹格，通过尺⼨函数控制⽹格的
+⼤⼩，并将结果返回到  segments  结构中
+3.3 PCurve_LGrid_Dimension
+Tiger_API void PCurve_LGrid_Dimension(
+    const std::vector<std::shared_ptr<TiGER::GeometryCurve>> &curves,
+    const std::vector<std::vector<std::shared_ptr<TiGER::GeometrySurface>>> &surfaces,
+    const TiGER::CurveParametersDimension &args,
+    std::vector<TiGER::LineMesh> &segements);
+功能：
+以Dimension⽅式离散⼀组曲线
+输⼊参数
+参数名
+类型
+描述
+curves
+const std::vector<std::shared_ptr<TiGER::GeometryCurve>> &
+⼀组⼏何曲线对象。`GeometryCurve`
+为⾮公开曲线结构
+surfaces
+const
+std::vector<std::vector<std::shared_ptr<TiGER::GeometrySurface>>>
+&
+与曲线相关的曲⾯数据。`GeometrySurface`
+为⾮公开曲⾯结构
+args
+const TiGER::CurveParametersDimension &
+样条曲线的参数设置。⽐较重要的是参数中的
+`dimension`参数，
+可以设置在这条曲线上⾯离散出来多少个点，
+这些点是均匀分布的
+输出参数
+参数名
+类型
+描述
+segements
+std::vector<TiGER::LineMesh> &
+存储离散化曲线数据的⽹格结构
+说明：
+主要作⽤是对输⼊的曲线使⽤  Dimension 的⽅式进⾏离散化处理，⽣成⼀组包含  dimensions 个点的线⽹格结构
+3.4 PCurve_LGrid_Tanh
+Tiger_API void PCurve_LGrid_Tanh(const std::vector<std::shared_ptr<GeometryCurve>> &curves,
+                                 const TiGER::CurveParametersTanh &args,
+                                 std::vector<TiGER::LineMesh> &segements);
+功能：
+以Tanh⽅式离散⼀组曲线
+输⼊参数
+参数名
+类型
+描述
+curves
+const
+std::vector<std::shared_ptr<GeometryCurve>>
+&
+⼀组⼏何曲线对象。`GeometryCurve`
+为⾮公开曲线结构
+args
+const TiGER::CurveParametersTanh &
+包含离散化的参数，
+样条曲线的参数设置。
+较为重要的曲线参数设置为:`begin_s`、
+`end_s`以及`dimension`，
+设置初始的⻓度以及结束的⻓度，
+剩余的⻓度会根据`dimension`
+设置的点数计算每个点的间距
+输出参数
+参数名
+类型
+描述
+segements
+std::vector<TiGER::LineMesh> &
+离散化后的曲线⽹格，
+包括点坐标、
+边界条件和参数坐标等信息
+说明：
+以 Tanh ⽅式离散⼀组曲线，将每条曲线离散化为⼀系列点，并将离散化的结果存储到  segements  中
+3.5 PCurve_LGrid_Geometric
+Tiger_API void PCurve_LGrid_Geometric(const std::vector<std::shared_ptr<GeometryCurve>> &curves,
+                                      const TiGER::CurveParametersGeometric &args,
+                                      std::vector<TiGER::LineMesh> &segements);
+功能：
+以Geometric⽅式离散⼀组曲线
+输⼊参数
+参数名
+类型
+描述
+curves
+const
+std::vector<std::shared_ptr<GeometryCurve>>
+&
+⼀组待离散化的⼏何曲线，
+⼏何曲线对象。`GeometryCurve`
+为⾮公开曲线结构
+参数名
+类型
+描述
+args
+const TiGER::CurveParametersGeometric &
+包含离散化所需的参数（维度、
+起始/结束值、最⼤维度等）
+输出参数
+参数名
+类型
+描述
+segements
+std::vector<TiGER::LineMesh> &
+离散化后的曲线⽹格，
+包含点坐标、法线、
+区域信息和参数坐标等
+说明：
+对每条曲线进⾏离散化，以 Geometric ⽅式离散⼀组曲线，并将结果存储在  segements  中。每条曲线被离散化为⼀系
+列点，每个点都存储了坐标、法线、区域和参数坐标等信息
+3.6 PCurve_LGrid_Shape
+Tiger_API void PCurve_LGrid_Shape(const std::vector<TiGER::GeometryCurve> &curves,
+                                  const TiGER::CurveParametersGrowth &args,
+                                  std::vector<TiGER::LineMesh> &segements);
+功能：
+以Shape⽅式离散⼀组曲线
+输⼊参数
+参数名
+类型
+描述
+curves
+const std::vector<TiGER::GeometryCurve> &
+⼀组待离散化的⼏何曲线，
+⼏何曲线对象。`GeometryCurve`
+为⾮公开曲线结构
+args
+const TiGER::CurveParametersGrowth &
+包含离散化所需的参数（维度、
+起始/结束值、最⼤维度等）
+输出参数
+参数名
+类型
+描述
+segements
+std::vector<TiGER::LineMesh> &
+离散化后的曲线⽹格，
+包含点坐标、法线、
+区域信息和参数坐标等
+说明：
+对每条曲线进⾏离散化，以 Shape ⽅式离散⼀组曲线, 并将结果存储在  segements  中。每条曲线被离散化为⼀系列点，
+每个点都存储了坐标、法线、区域和参数坐标等信息
+3.7 PCurve_LGrid_Automatic
+Tiger_API void PCurve_LGrid_Automatic(const std::vector<TiGER::GeometryCurve> &curves,
+                                      const TiGER::CurveParametersAutomatic &args,
+                                      std::vector<TiGER::LineMesh> &segements);
+功能：
+以Automatic⽅式离散⼀组曲线
+输⼊参数
+参数名
+类型
+描述
+curves
+const std::vector<TiGER::GeometryCurve> &
+⼀组待离散化的⼏何曲线，
+⼏何曲线对象。`GeometryCurve`
+为⾮公开曲线结构
+args
+const TiGER::CurveParametersAutomatic &
+包含离散化所需的参数（维度、
+起始/结束值、最⼤维度等）
+输出参数
+参数名
+类型
+描述
+segements
+std::vector<TiGER::LineMesh> &
+离散化后的曲线⽹格，
+包含点坐标、法线、
+区域信息和参数坐标等
+说明：
+对每条曲线进⾏离散化，以 Automatic ⽅式离散⼀组曲线，并将结果存储在  segements  中。每条曲线被离散化为⼀系
+列点，每个点都存储了坐标、法线、区域和参数坐标等信息
+3.8 PSurf_TGrid_AFT
+Tiger_API void PSurf_TGrid_AFT(std::shared_ptr<GeometrySurface> &surface,
+                               const std::vector<LineMesh> &boundary_segments,
+                               const IsotropicSurfaceParametersTri &iso_args,
+                               const SizingFunction &sizefield,
+                               SurfaceMesh &output_mesh);
+功能：
+使⽤ AFT ⽅法将单⼀曲⾯离散化以⽣成三⻆形⽹格
+输⼊参数
+参数名
+类型
+描述
+surface
+std::shared_ptr<GeometrySurface> &
+⼏何曲⾯对象，
+表⽰需要离散化的⽬标曲⾯。
+`GeometrySurface`
+为⾮公开曲⾯结构
+boundary_segments
+const std::vector<LineMesh> &
+曲⾯边界的线⽹格，
+⽤于定义曲⾯的边界条件，
+但在这⾥线⽹格的边界条件可以为空
+iso_args
+const IsotropicSurfaceParametersTri &
+控制离散化的各向同性参数
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数使⽤⾼级离散化算法（如 AFT ⽅法），根据输⼊的表⾯、边界条件和尺⼨控制字段⽣成⾼质量的三⻆形⽹格
+3.9 PSurf_TGrid_AFLR
+Tiger_API void PSurf_TGrid_AFLR(std::shared_ptr<GeometrySurface> &surface,
+                                const std::vector<std::shared_ptr<TiGER::GeometryCurve>> &curves,
+                                const AnisotropicSurfaceParametersTri &aniso_args,
+                                std::vector<LineMesh> &boundary_segments,
+                                const SizingFunction &sizefield,
+                                SurfaceMesh &output_mesh);
+功能：
+使⽤ AFLR ⽅法将单⼀曲⾯离散化以⽣成三⻆形⽹格
+输⼊参数
+参数名
+类型
+描述
+surface
+std::shared_ptr<GeometrySurface> &
+⼏何曲⾯对象，表⽰需要离散化的⽬标曲⾯。
+`GeometrySurface`为⾮公开曲⾯结构
+curves
+const
+std::vector<std::shared_ptr<TiGER::GeometryCurve>>
+&
+曲线集合，⽤于定义曲⾯边界的曲线信息
+aniso_args
+const AnisotropicSurfaceParametersTri &
+控制离散化的各向异性参数
+boundary_segments std::vector<LineMesh> &
+曲⾯边界的线⽹格，⽤于定义边界条件，
+这⾥的边界条件是各向异性⽹格⽣成的必要条件，
+如果没有边界条件，各向异性⽹格是⽆法⽣成的，
+其中边界条件的设置规则为：
+如果各向异性表⾯的⼀个线⽹格边界需要设置成WALL边界，
+那么需要同步设置这⾥的初始层⾼，
+其余类型的边界条件只需要类型，不需要初始层⾼。
+并且这个数据结构不仅是函数的输⼊，同时也是输出，
+该函数会更新边界条件类型为
+`TiGER::BoundaryCondition::Match`类型的线⽹格，
+对⼀个⾯做完各向异性之后需要同步更新这⾥的线⽹格
+sizefield
+const SizingFunction &
+尺⼨控制字段，⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+boundary_segments
+std::vector<LineMesh> &
+曲⾯边界的线⽹格，⽤于定义边界条件，
+这⾥的边界条件是各向异性⽹格⽣成的必要条件，
+如果没有边界条件，各向异性⽹格是⽆法⽣成的，
+其中边界条件的设置规则为：
+如果各向异性表⾯的⼀个线⽹格边界需要设置成WALL边界，
+那么需要同步设置这⾥的初始层⾼，
+其余类型的边界条件只需要类型，不需要初始层⾼。
+并且这个数据结构不仅是函数的输⼊，同时也是输出，
+该函数会更新边界条件类型为
+`TiGER::BoundaryCondition::Match`类型的线⽹格，
+对⼀个⾯做完各向异性之后需要同步更新这⾥的线⽹格
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数使⽤⾼级离散化算法（如 AFLR ⽅法），根据输⼊的曲⾯、曲线信息、边界条件和尺⼨控制字段⽣成⾼质量的三⻆形
+⽹格
+3.10 PSurf_QGrid_AFLR
+Tiger_API void PSurf_QGrid_AFLR(const GeometrySurface &surface,
+                                const std::vector<LineMesh> &boundary_segments,
+                                const std::vector<SurfaceBoundaryCondition> bcs,
+                                const SizingFunction &sizefield,
+                                SurfaceMesh &output_mesh);
+功能：
+使⽤ AFLR ⽅法将单⼀曲⾯离散化以⽣成四边形⽹格
+输⼊参数
+参数名
+类型
+描述
+surface
+const GeometrySurface &
+⼏何曲⾯对象，
+表⽰需要离散化的⽬标曲⾯。
+`GeometrySurface`
+为⾮公开曲⾯结构
+boundary_segments
+const std::vector<LineMesh> &
+曲⾯边界的线⽹格，
+⽤于定义边界条件
+bcs
+const
+std::vector<SurfaceBoundaryCondition>
+曲⾯边界条件的集合，
+⽤于控制离散化过程
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数使⽤⾼级离散化算法（如 AFLR ⽅法），根据输⼊的表⾯、边界条件和尺⼨控制字段⽣成⾼质量的四边形⽹格
+3.11 VSurf_TGrid_AFT
+Tiger_API void VSurf_TGrid_AFT(const std::vector<std::shared_ptr<GeometrySurface>> &surfaces,
+                               const std::vector<std::vector<LineMesh>> &boundary_segments,
+                               const IsotropicSurfaceParametersTri &iso_args,
+                               const SizingFunction &sizefield,
+                               SurfaceMesh &output_mesh);
+功能：
+使⽤ AFT ⽅法将所有曲⾯离散化以⽣成三⻆形⽹格
+输⼊参数
+参数名
+类型
+描述
+surfaces
+const
+std::vector<std::shared_ptr<GeometrySurface>>
+&
+⼏何曲⾯的集合，
+表⽰需要离散化的⽬标曲⾯列表
+boundary_segments
+const std::vector<std::vector<LineMesh>> &
+每个曲⾯对应的轮廓曲线集合，
+⽤于定义边界条件
+iso_args
+const IsotropicSurfaceParametersTri &
+控制离散化的各向同性参数
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数使⽤⾼级离散化算法（如 AFT ⽅法），对多个曲⾯进⾏离散化，⽣成⾼质量的三⻆形⽹格，适⽤于复杂⼏何场景中
+的表⾯离散化任务
+3.12 VSurf_TGrid_Triangulate
+Tiger_API void VSurf_TGrid_Triangulate(const std::vector<GeometrySurface> &surfaces,
+                                       const std::vector<GeometryCurve> &curves,
+                                       const std::vector<std::vector<int>> &topo_surface_to_curves,
+                                       const std::vector<LineMesh> virtual_trimmed_curve,
+                                       const SizingFunction &sizefield,
+                                       SurfaceMesh &output_mesh);
+功能：
+离散化单⼀虚曲⾯以⽣成三⻆形⽹格
+输⼊参数
+参数名
+类型
+描述
+surfaces
+const std::vector<GeometrySurface> &
+⼏何曲⾯的集合，
+表⽰需要离散化的⽬标曲⾯列表
+curves
+const std::vector<GeometryCurve> &
+⼏何曲线的集合
+topo_surface_to_curves
+const std::vector<std::vector<int>> &
+每个⼏何曲⾯的边界曲线集合
+virtual_trimmed_curve
+const std::vector<LineMesh>
+虚曲⾯的轮廓曲线
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数对单⼀虚曲⾯进⾏离散化，⽣成⾼质量的三⻆形⽹格
+3.13 PSurf_QGrid_Paving
+Tiger_API void PSurf_QGrid_Paving(const std::shared_ptr<GeometrySurface> &surface,
+                                  const std::vector<LineMesh> &trimmed_curve,
+                                  const SizingFunction &sizefield,
+                                  SurfaceMesh &output_mesh);
+功能：
+离散化单⼀曲⾯以⽣成四边形为主的混合⽹格 
+输⼊参数
+参数名
+类型
+描述
+surface
+const std::shared_ptr<GeometrySurface> &
+⼏何曲⾯对象，
+表⽰需要离散化的⽬标曲⾯
+trimmed_curve
+const std::vector<LineMesh> &
+轮廓曲线
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数使⽤ Paving 算法对单个曲⾯进⾏离散化，⽣成以四边形为主的⾼质量混合⽹格，适⽤于需要规则⽹格的⼏何⾯处理
+场景
+3.14 PSurf_QGrid_Paving
+Tiger_API void PSurf_QGrid_Paving(const std::vector<GeometrySurface> &surfaces,
+                                  const std::vector<LineMesh> &trimmed_curve,
+                                  const SizingFunction &sizefield,
+                                  SurfaceMesh &output_mesh);
+功能：
+离散化所有曲⾯以⽣成四边形为主的混合⽹格
+输⼊参数
+参数名
+类型
+描述
+surfaces
+const std::vector<GeometrySurface> &
+需要离散化的⽬标曲⾯集合
+trimmed_curve
+const std::vector<LineMesh> &
+轮廓曲线
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数对所有曲⾯进⾏离散化，⽣成以四边形为主的⾼质量混合⽹格
+3.15 VSurf_QGrid_Paving
+Tiger_API void VSurf_QGrid_Paving(const std::vector<GeometrySurface> &surfaces,
+                                  const std::vector<GeometryCurve> &curves,
+                                  const std::vector<std::vector<int>> &topo_surface_to_curves,
+                                  const std::vector<LineMesh> virtual_trimmed_curve,
+                                  const SizingFunction &sizefield,
+                                  SurfaceMesh &output_mesh);
+功能：
+离散化单⼀虚曲⾯以⽣成四边形为主的混合⽹格
+输⼊参数
+参数名
+类型
+描述
+surfaces
+const std::vector<GeometrySurface> &
+⼏何曲⾯的集合
+curves
+const std::vector<GeometryCurve> &
+⼏何曲线的集合
+topo_surface_to_curves
+const std::vector<std::vector<int>> &
+每个⼏何曲⾯的边界曲线集合
+virtual_trimmed_curve
+const std::vector<LineMesh>
+虚曲⾯的轮廓曲线
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数对单⼀虚曲⾯进⾏离散化，⽣成以四边形为主的⾼质量混合⽹格
+3.16 PSurf_QGrid_Submap
+Tiger_API void PSurf_QGrid_Submap(const GeometrySurface &surface,
+                                  const std::array<LineMesh, 4> &discrete_boundary,
+                                  SurfaceMesh &output_mesh);
+功能：
+离散化单⼀曲⾯以⽣成四边形⽹格 
+输⼊参数
+参数名
+类型
+描述
+surface
+const GeometrySurface &
+⽀持的⼏何曲⾯，
+⽤于⽣成结构化的四边形⽹格
+discrete_boundary
+const std::array<LineMesh, 4> &
+离散的边界曲线，
+⾮相邻边必须在拓扑上匹配
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数对单⼀曲⾯离散化以⽣成结构化的四边形⽹格，确保⽹格符合边界条件和拓扑⼀致性，适⽤于规则的四边形⽹格⽣
+成
+3.17 VSurf_QGrid_Submap
+Tiger_API void VSurf_QGrid_Submap(const std::vector<GeometrySurface> &surfaces,
+                                  const std::vector<GeometryCurve> &curves,
+                                  const std::vector<std::vector<int>> &topo_surface_to_curves,
+                                  const std::array<LineMesh, 4> &discrete_boundary,
+                                  SurfaceMesh &output_mesh);
+功能：
+离散化单⼀虚曲⾯以⽣成结构化四边形⽹格
+输⼊参数
+参数名
+类型
+描述
+surfaces
+const std::vector<GeometrySurface> &
+⼏何曲⾯的集合
+curves
+const std::vector<GeometryCurve> &
+⼏何曲线的集合
+topo_surface_to_curves
+const std::vector<std::vector<int>> &
+每个⼏何曲⾯的边界曲线集合
+discrete_boundary
+const std::array<LineMesh, 4> &
+离散的边界曲线，
+⾮相邻边必须在拓扑上匹配
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数对单⼀虚曲⾯离散化，⽣成结构化的四边形⽹格
+代码⽰例
+    // 几何曲面的集合
+    std::vector<GeometrySurface> surfaces;
+    // 几何曲线的集合
+    std::vector<GeometryCurve> curves;
+    // 每个几何曲面的边界曲线集合
+    std::vector<std::vector<int>> topo_surface_to_curves
+    // 离散的边界曲线，非相邻边必须在拓扑上匹配
+    std::array<LineMesh, 4> discrete_boundary
+    // 存储离散后的面网格数据
+    TiGER::SurfaceMesh output_mesh;
+    TiGER::discretize_surface::VSurf_QGrid_Submap(surfaces, curves, topo_surface_to_curves, 
+discrete_boundary, output_mesh)；
+    /*...*/
+3.18 PSurf_TGrid_AFT
+Tiger_API void PSurf_TGrid_AFT(TiGER::Geometry &Geo,
+                               const SizingFunction &sizefield,
+                               SurfaceMesh &output_mesh);
+功能：
+根据指定尺⼨离散化⼏何以⽣成三⻆形⽹格
+输⼊参数
+参数名
+类型
+描述
+Geo
+TiGER::Geometry &
+⼏何集合，包含曲线和表⾯，
+⽤于离散化⽣成三⻆形⽹格
+sizefield
+const SizingFunction &
+尺⼨控制字段，
+⽤于确定⽹格的⼤⼩和分布
+输出参数
+参数名
+类型
+描述
+output_mesh
+SurfaceMesh &
+存放离散后的⾯⽹格数据
+说明：
+该函数对所有输⼊的⼏何对象⽣成基于指定尺⼨字段的三⻆形⽹格，并将结果存储在输出⽹格中，适⽤于整体⼏何离散化
+四、 离散表⾯⽹格⽣成
+4.1 TMeshSurf_TriangulateLoop
+Tiger_API void TMeshSurf_TriangulateLoop(
+    const LineMesh &Loop_in,
+    const TriangleDealunay &args,
+    std::function<double(const std::array<double, 3>)> &func,
+    SurfaceMesh &surfmesh_out);
+功能：
+三⻆化⼀个环
+输⼊参数
+参数名
+类型
+描述
+Loop_in
+const LineMesh &
+输⼊的环
+args
+const TriangleDealunay &
+输⼊参数字符串
+func
+std::function<double(const std::array<double,
+3>)> &
+输⼊尺⼨场
+输出参数
+参数名
+类型
+描述
+surfmesh_out
+SurfaceMesh &
+重⽹格化的⾯⽹格
+4.2 TGrid_Opt
+Tiger_API void TGrid_Opt(const SurfaceMesh &surf_in,
+                             TMeshSurfRemeshParameter &args,
+                             SurfaceMesh &surf_out);
+功能：
+修复脏离散三⻆形⽹格，得到⽔密的⽆⾃相交的⾯⽹格
+输⼊参数
+参数名
+类型
+描述
+surf_in
+const SurfaceMesh &
+输⼊的三⻆形⽹格，
+表⽰需要优化的原始⽹格
+args
+TMeshSurfRemeshParameter &
+控制参数，
+包含重⽹格化操作的配置选项
+输出参数
+参数名
+类型
+描述
+surf_out
+SurfaceMesh &
+优化后的三⻆形⽹格，
+对输⼊⽹格进⾏重⽹格化后得到的结果
+说明：
+该函数⽤于对曲⾯⽹格进⾏优化和重⽹格化，⽀持硬约束和软约束边。通过输⼊的⽹格以及相应的控制参数，执⾏⽹格的
+优化操作。优化后的⽹格保持指定的边界约束，⽣成更加均匀且适合后续计算的⽹格结构。
+4.3 TGrid_Repair
+Tiger_API void TGrid_Repair(const SurfaceMesh &surf_in,
+                                TMeshSurfParameter &args,
+                                SurfaceMesh &surf_out);
+功能：
+修复脏离散三⻆形⽹格，得到⽔密的⽆⾃相交的⾯⽹格
+输⼊参数
+参数名
+类型
+描述
+surf_in
+const SurfaceMesh &
+输⼊的三⻆形表⾯⽹格，
+可能包含裂缝、
+⾃交或⾮流形区域
+args
+TMeshSurfParameter &
+处理参数，
+包括修复的细节控制，
+例如迭代次数、容差等
+输出参数
+参数名
+类型
+描述
+surf_out
+SurfaceMesh &
+经过修复的三⻆形表⾯⽹格，
+确保其⽔密性并去除⾃相交部分
+说明：
+该函数⽤于修复不完整或不规则的离散三⻆形⽹格，使其成为⽔密的、⽆⾃交的有效⾯⽹格。 - 处理过程中，利⽤输⼊
+参数  args  设定的修复策略来优化⽹格质量，保证其符合⼏何连续性要求。
+五、 附⾯层
+5.1 PGrid_ALM
+Tiger_API void PGrid_ALM(
+    const SurfaceMesh &boundary_mesh,
+    const std::vector<std::shared_ptr<TiGER::GeometrySurface>> &surfaces,
+    const BoundaryLayerParameters &args,
+    VolumeMesh &vol_mesh,
+    SurfaceMesh &out_boundary_mesh,
+    SurfaceMesh &tris_boundary_mesh,
+    std::vector<int> &tris_boundary_point_l2g);
+功能：
+⽣成以棱柱体为主、含少量过渡单元（四⾯体和⾦字塔）的混合⽹格
+输⼊参数
+参数名
+类型
+描述
+boundary_mesh
+const SurfaceMesh &
+输⼊表⾯⽹格，包含： -
+顶点坐标 `surface_mesh.coords`
+- 拓扑连接关系
+`surface_mesh.tris` - 区域ID信息
+`surface_mesh.regions`
+surfaces
+const
+std::vector<std::shared_ptr<TiGER::GeometrySurface>>
+&
+表⽰对称平⾯的⼏何表⾯，
+此列表中的每个表⾯对应于在
+`args`
+中的相同位置指定的对称平⾯
+args
+const BoundaryLayerParameters &
+边界层⽣成控制参数
+输出参数
+参数名
+类型
+描述
+vol_mesh
+VolumeMesh &
+输出体⽹格，包含： - 棱柱单元 `prisms` -
+少量四⾯体单元 `tetras` - ⾦字塔过渡单元
+`pyramids`
+out_boundary_mesh
+SurfaceMesh &
+输出边界层的表⾯⽹格，
+这个表⾯⽹格不包含最顶层的三⻆形⽹格，
+有最底层三棱柱的底⾯三⻆形⽹格
+（以及四边形⽹格，
+如果有对称⾯不⻓边界层的话）
+tris_boundary_mesh
+SurfaceMesh &
+输出边界层最顶层的三⻆形⽹格，
+但是由于这⾥的⽹格可能⾼度会根据尺⼨变化，
+所以⾼低并不⼀致，如果需要使⽤，
+需要处理这些边界层的⾼度差
+tris_boundary_point_l2g
+std::vector<int> &
+从 `tris_boundary_mesh`
+中的局部点映射到全局点
+说明：
+⽣成具有少量过渡元素（包括四⾯体和⾦字塔）的棱柱⽹格
+5.2 PTGrid_ALM
+Tiger_API void PTGrid_ALM(
+    const SurfaceMesh &boundary_mesh,
+    const std::vector<std::shared_ptr<TiGER::GeometrySurface>> &surfaces,
+    const HybridParameters &args,
+    VolumeMesh &vol_mesh,
+    SurfaceMesh &out_boundary_mesh);
+功能：
+⽣成棱柱-四⾯体-⾦字塔混合⽹格
+输⼊参数
+参数名
+类型
+描述
+boundary_mesh
+const SurfaceMesh &
+输⼊表⾯⽹格，需包含： -
+顶点坐标 `surface_mesh.coords`
+- 三⻆形拓扑连接
+`surface_mesh.tris` -
+表⾯区域标识
+`surface_mesh.regions`
+surfaces
+const
+std::vector<std::shared_ptr<TiGER::GeometrySurface>>
+&
+对称平⾯⼏何集合，
+每个表⾯对应`args`
+中同位置的对称平⾯参数
+输出参数
+参数名
+类型
+描述
+vol_mesh
+VolumeMesh &
+输出体⽹格，包含： - 棱柱单元
+`prisms`（边界层区域） -
+四⾯体单元 `tetras`
+（复杂⼏何区域） - ⾦字塔单元
+`pyramids`（过渡连接层）
+out_boundary_mesh
+SurfaceMesh &
+输出的修正表⾯⽹格
+（⽤于后续边界条件施加）
+说明：
+⽣成由棱柱、四⾯体和⾦字塔元素组成的混合⽹格 - 该函数内部⾸先调⽤了VGrid_createPrismaticMesh(boundary_mesh,
+surfaces, args, bdvol_mesh, out_boundary_mesh, tris_boundary_mesh， l2g); - 接着调⽤了
+tetrahedral_mesh::TetGrid_Constrained(tris_boundary_mesh, args, tetra_mesh, func); 其中尺⼨场func为 SizingFunction
+func = [](const double& x, const double& y, const double& z) {return std::numeric_limits::max();};
+5.3 PTGrid_Opt
+Tiger_API void PTGrid_Opt(VolumeMesh &mesh);
+功能：
+优化体⽹格
+输⼊参数
+参数名
+类型
+描述
+mesh
+VolumeMesh &
+需要优化的体⽹格
+输出参数
+参数名
+类型
+描述
+mesh
+VolumeMesh &
+需要优化的体⽹格
+说明：
+优化体⽹格，提⾼单元质量和⽹格结构
+5.4 HexGrid_ALM
+Tiger_API void HexGrid_ALM(const SurfaceMesh &boundary_mesh,
+                              const std::vector<BoundaryCondition> &boundary_conditions,
+                              const std::vector<GeometrySurface> &surfaces,
+                              const BoundaryLayerParameters &args,
+                              VolumeMesh &vol_mesh,
+                              SurfaceMesh &out_boundary_mesh);
+功能：
+⽣成以六⾯体为主、含少量四⾯体和⾦字塔过渡单元的混合⽹格
+输⼊参数
+参数名
+类型
+描述
+boundary_mesh
+const SurfaceMesh &
+输⼊表⾯⽹格，包含： -
+顶点坐标 `surface_mesh.coords` -
+三⻆形拓扑关系
+`surface_mesh.tris` -
+表⾯区域标识
+`surface_mesh.regions`
+boundary_conditions
+const std::vector<BoundaryCondition> &
+边界条件，默认为 `WALL`
+surfaces
+const std::vector<GeometrySurface> &
+表⽰对称平⾯的⼏何表⾯。
+此列表中的每个表⾯对应于在
+`args`
+中的相同位置指定的对称平⾯
+args
+const BoundaryLayerParameters &
+输⼊参数，定义边界层的属性
+输出参数
+参数名
+类型
+描述
+vol_mesh
+VolumeMesh &
+输出体积⽹格，包含： -
+六⾯体单元 `hexs` - 四⾯体单元
+`tetras` - ⾦字塔单元 `pyramids`
+out_boundary_mesh
+SurfaceMesh &
+输出修改后的表⾯⽹格
+说明：
+⽣成以六⾯体为主的⽹格，并带有少量四⾯体和⾦字塔单元⽤于过渡
+六、 结构化体⽹格
+6.1 HexGrid_Extrude2D
+Tiger_API void HexGrid_Extrude2D(const LineMesh &line_mesh,
+                                 const ExtrudeParameters &args,
+                                 SurfaceMesh &surface_mesh);
+功能：
+使⽤前沿层进法⽣成多边形⽹格
+输⼊参数
+参数名
+类型
+描述
+line_mesh
+const LineMesh &
+输⼊的线⽹格
+args
+const ExtrudeParameters &
+相关参数
+输出参数
+参数名
+类型
+描述
+surface_mesh
+SurfaceMesh &
+输出的四边形⽹格
+说明：
+基于前沿推进法⽣成四边形⽹格
+代码⽰例
+    // 输入的线网格
+    TiGER::LineMesh line_mesh;
+    // 相关参数
+    TiGER::ExtrudeParameters args;
+    // 输出的四边形网格
+    TiGER::SurfaceMesh surface_mesh;
+    TiGER::extrude::HexGrid_Extrude2D(line_mesh, args, surface_mesh);
+    /*...*/
+6.2 HexGrid_Extrude3D
+Tiger_API void HexGrid_Extrude3D(const SurfaceMesh &surface_mesh,
+                                 const ExtrudeParameters &args,
+                                 VolumeMesh &vol_mesh);
+功能：
+使⽤前沿层进法⽣成棱柱⽹格
+输⼊参数
+参数名
+类型
+描述
+surface_mesh
+const SurfaceMesh &
+输⼊的⾯⽹格（三⻆形、
+四边形⽹格）
+参数名
+类型
+描述
+args
+const ExtrudeParameters &
+相关参数
+输出参数
+参数名
+类型
+描述
+vol_mesh
+VolumeMesh &
+输出的体⽹格（棱柱⽹格）
+说明：
+基于前沿推进法⽣成体⽹格
+代码⽰例
+    // 输入的面网格
+    TiGER::SurfaceMesh surface_mesh;
+    // 相关参数
+    TiGER::ExtrudeParameters args;
+    // 输出的体网格
+    TiGER::VolumeMesh vol_mesh;
+    TiGER::extrude::HexGrid_Extrude2D(surface_mesh, args, vol_mesh);
+    /*...*/
+6.3 HexGrid_Sweep
+void HexGrid_Sweep(const GeometrySurface &source_surface,
+                   const GeometrySurface &target_surface,
+                   const SurfaceMesh &side_mesh,
+                   const std::string &args,
+                   VolumeMesh &hex_mesh);
+功能：
+扫掠法⽣成六⾯体⽹格（待完善，函数未实现）
+输⼊参数
+参数名
+类型
+描述
+source_surface
+const GeometrySurface &
+ 源表⾯⼏何 ，定义扫掠的起始⾯
+target_surface
+const GeometrySurface &
+ ⽬标表⾯⼏何 ，
+定义扫掠的终⽌⾯
+side_mesh
+const SurfaceMesh &
+ 侧⾯⽹格 ，
+提供扫掠路径的侧向约束
+args
+const std::string &
+关于扫掠的相关参数 
+输出参数
+参数名
+类型
+描述
+hex_mesh
+VolumeMesh &
+ 输出的六⾯体⽹格 ，
+包含扫掠⽣成的单元、
+顶点及拓扑关系
+说明：
+基于扫掠法⽣成六⾯体⽹格
+6.4 HexGrid_Map
+void HexGrid_Map(const VolumeMesh &hex_mesh_in, VolumeMesh &hex_mesh_out);
+功能：
+映射法⽣成六⾯体⽹格（待完善，函数未实现）
+输⼊参数
+参数名
+类型
+描述
+hex_mesh_in
+const VolumeMesh &
+输⼊的六⾯体单元
+输出参数
+参数名
+类型
+描述
+hex_mesh_out
+VolumeMesh &
+⽣成的六⾯体单元
+说明：
+基于映射法⽣成六⾯体⽹格
+七、 四⾯体⽹格
+7.1 PolyGrid_Dual
+void PolyGrid_Dual(const VolumeMesh &vol_in, const std::string &args, VolumeMesh &vol_out);
+功能：
+⽣成多⾯体⽹格（待完善，函数未实现）
+输⼊参数
+参数名
+类型
+描述
+vol_in
+const VolumeMesh &
+输⼊的四⾯体⽹格
+args
+const std::string &
+相关控制参数
+输出参数
+参数名
+类型
+描述
+vol_out
+VolumeMesh &
+输出的多⾯体⽹格
+说明：
+通过对偶转换操作将四⾯体⽹格转化为多⾯体⽹格
+7.2 TetGrid_Constrained
+Tiger_API void TetGrid_Constrained(const SurfaceMesh &surface_mesh,
+                                 const TetrahedraParameters &args,
+                                 VolumeMesh &volume_mesh,
+                                 const SizingFunction &func);
+功能：
+⽣成四⾯体⽹格
+输⼊参数
+参数名
+类型
+描述
+surface_mesh
+const SurfaceMesh &
+输⼊的⾯⽹格（全三⻆形⽹格）
+args
+const TetrahedraParameters &
+输⼊的控制参数
+func
+const SizingFunction &
+尺⼨场
+输出参数
+参数名
+类型
+描述
+volume_mesh
+VolumeMesh &
+输出的四⾯体⽹格
+说明：
+基于Delaunay三⻆剖分算法⽣成符合⼏何边界的四⾯体⽹格 
+7.3 TQGrid_TetGrid_DT
+Tiger_API void TQGrid_TetGrid_DT(const SurfaceMesh &surface_mesh,
+                                           const TetrahedraParameters &args,
+                                           VolumeMesh &volume_mesh,
+                                           const SizingFunction &func);
+功能：
+⽣成四⾯体⽹格
+输⼊参数
+参数名
+类型
+描述
+surface_mesh
+const SurfaceMesh &
+输⼊的⾯⽹格
+（四边形⽹格或混合⽹格）
+args
+const TetrahedraParameters &
+输⼊的控制参数
+func
+const SizingFunction &
+尺⼨场
+输出参数
+参数名
+类型
+描述
+volume_mesh
+VolumeMesh &
+输出的四⾯体⽹格
+说明：
+适⽤于输⼊为四边形⽹格或混合⽹格⽣成四⾯体⽹格的场景
+7.4 TetGrid_Opt
+Tiger_API void TetGrid_Opt(const VolumeMesh &volume_mesh_in,
+                           const TetrahedraParameters &args,
+                           VolumeMesh &volume_mesh_out,
+                           const std::function<std::array<double, 9>(std::array<double, 3>)> &func);
+功能：
+四⾯体⽹格优化
+输⼊参数
+参数名
+类型
+描述
+volume_mesh_in
+const VolumeMesh &
+输⼊的四⾯体⽹格
+args
+const TetrahedraParameters &
+优化的相关参数
+func
+const std::function<std::array<double, 9>
+(std::array<double, 3>)> &
+尺⼨场
+输出参数
+参数名
+类型
+描述
+volume_mesh_out
+VolumeMesh &
+优化后的四⾯体⽹格
+说明：
+基于各向异性尺⼨场优化四⾯体⽹格 
+代码⽰例
+    // 输入的四面体网格
+    TiGER::VolumeMesh volume_mesh_in;
+    // 优化的相关参数
+    TiGER::TetrahedraParameters args;
+    // 优化后的四面体网格
+    TiGER::VolumeMesh volume_mesh_out;
+    // 尺寸场
+    std::function<std::array<double, 9>(std::array<double, 3>)> func;
+    TiGER::tetrahedral_mesh::TetGrid_Opt(volume_mesh_in, args, volume_mesh_out, func);
+    /*...*/
+7.5 TetGrid_Adaptation
+Tiger_API void TetGrid_Adaptation(const VolumeMesh &volume_mesh_in,
+                                  const TetrahedraParameters &args,
+                                  VolumeMesh &volume_mesh_out,
+                                  std::vector<std::array<double, 4>> &addVertex,
+                                  std::vector<int> refine_tet_id,
+                                  double GrowRatio,
+                                  int AdpType);
+功能：
+四⾯体⽹格⾃适应加密
+输⼊参数
+参数名
+类型
+描述
+volume_mesh_in
+const VolumeMesh &
+输⼊的四⾯体⽹格 
+args
+const TetrahedraParameters &
+输⼊的控制参数
+refine_tet_id
+std::vector<int>
+ 需要加密的四⾯体ID列表
+GrowRatio
+double
+加密增⻓率 
+AdpType
+int
+⾃适应类型
+输出参数
+参数名
+类型
+描述
+volume_mesh_out
+VolumeMesh &
+⾃适应加密后的四⾯体⽹格
+addVertex
+std::vector<std::array<double, 4>> &
+加密后新增的顶点列表 
+说明：
+对四⾯体⽹格进⾏动态⾃适应加密处理 
+⼋、 ⼯具模块
+8.1 getAABB
+Tiger_API std::array<std::array<double, 3>, 2> getAABB(const TiGER::SurfaceMesh &surfMesh);
+功能：
+计算⾯⽹格包围盒
+输⼊参数
+参数名
+类型
+描述
+surfMesh
+const TiGER::SurfaceMesh &
+需要计算的⾯⽹格对象
+返回值
+类型
+描述
+std::array<std::array<double, 3>, 2>
+返回输⼊表⾯⽹格的包围盒
+8.2 getAABB
+Tiger_API std::array<std::array<double, 3>, 2> getAABB(const TiGER::VolumeMesh &volMesh);
+功能：
+计算体⽹格包围盒
+输⼊参数
+参数名
+类型
+描述
+volMesh
+const TiGER::VolumeMesh &
+需要计算的体⽹格对象
+返回值
+类型
+描述
+std::array<std::array<double, 3>, 2>
+返回输⼊体⽹格的包围盒
+8.3 getBBoxDiag
+Tiger_API double getBBoxDiag(const std::array<std::array<double, 3>, 2> &bbox);
+功能：
+包围盒的对⻆线⻓度
+输⼊参数
+参数名
+类型
+描述
+bbox
+const std::array<std::array<double, 3>, 2> &
+需要计算的包围盒
+返回值
+类型
+描述
+double
+返回输⼊的包围盒对⻆线⻓度
+8.4 readCGNS
+Tiger_API bool readCGNS(const std::string &fileName,
+                       TiGER::SurfaceMesh &surfMesh,
+                       TiGER::VolumeMesh &volMesh);
+功能：
+读取.cgns⽂件中的⽹格信息
+输⼊参数
+参数名
+类型
+描述
+fileName
+const std::string &
+输出参数
+参数名
+类型
+描述
+surfMesh
+TiGER::SurfaceMesh &
+读取的⾯⽹格信息
+volMesh
+TiGER::VolumeMesh &
+读取的体⽹格信息s
+返回值
+类型
+描述
+bool
+是否读取成功
+8.5 readCGNS
+Tiger_API bool readCGNS(const std::string &fileName,
+                       std::vector<double> &pressure,
+                       std::vector<double> &mach,
+                       std::vector<double> &temperature,
+                       std::vector<double> &density);
+功能：
+读取.cgns⽂件中的流场信息
+输⼊参数
+参数名
+类型
+描述
+fileName
+const std::string &
+需要读取的.cgns⽂件路径
+输出参数
+参数名
+类型
+描述
+pressure
+std::vector<double> &
+读取的压⼒信息
+参数名
+类型
+描述
+mach
+std::vector<double> &
+读取的⻢赫信息
+temperature
+std::vector<double> &
+读取的温度信息
+density
+std::vector<double> &
+读取的密度信息
+返回值
+类型
+描述
+bool
+是否读取成功
+8.6 writeCGNS
+Tiger_API bool writeCGNS(const std::string &fileName, const TiGER::SurfaceMesh &surfMesh);
+功能：
+将⾯⽹格信息写⼊.cgns⽂件中（包含边界条件）
+输⼊参数
+参数名
+类型
+描述
+fileName
+const std::string &
+需要写⼊的.cgns⽂件路径
+surfMesh
+const TiGER::SurfaceMesh &
+需要写⼊的⾯⽹格信息
+返回值
+类型
+描述
+bool
+是否写⼊成功
+8.7 writeCGNS
+Tiger_API bool writeCGNS(const std::string &fileName,
+                         const TiGER::SurfaceMesh &surfMesh,
+                         const TiGER::VolumeMesh &volMesh,
+                         bool isWriteMixedZone = false);
+功能：
+将体⽹格信息写⼊.cgns⽂件中
+输⼊参数
+参数名
+类型
+描述
+fileName
+const std::string &
+需要写⼊的.cgns⽂件路径
+surfMesh
+const TiGER::SurfaceMesh &
+需要写⼊的⾯⽹格信息
+volMesh
+const TiGER::VolumeMesh &
+需要写⼊的体⽹格信息
+isWriteMixedZone
+bool
+是否采⽤混合⽹格写⼊
+返回值
+类型
+描述
+bool
+是否写⼊成功
+8.8 writeCGNS
+Tiger_API bool writeCGNS(const std::string &fileName,
+                         const std::vector<TiGER::SurfaceMesh> &surfMeshs,
+                         const std::vector<TiGER::VolumeMesh> &volMeshs,
+                         bool isWriteMixedZone = false);
+功能：
+将多个体⽹格信息写⼊.cgns⽂件中
+输⼊参数
+参数名
+类型
+描述
+fileName
+const std::string &
+需要写⼊的.cgns⽂件路径
+surfMeshs
+const std::vector<TiGER::SurfaceMesh> &
+需要写⼊的⾯⽹格信息
+volMeshs
+const std::vector<TiGER::VolumeMesh> &
+需要写⼊的体⽹格信息
+isWriteMixedZone
+bool
+是否采⽤混合⽹格写⼊
+返回值
+类型
+描述
+bool
+是否写⼊成功
+警告：
+写⼊的⾯⽹格和体⽹格需要匹配
+8.9 classifyFacets
+Tiger_API void classifyFacets(TiGER::SurfaceMesh &mesh, double featureAngle = 30.0);
+功能：
+⾯⽚分类算法，基于特征⻆度将⽹格⾯⽚划分为不同区域
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+输⼊输出的表⾯⽹格对象
+featureAngle
+double
+特征⻆度阈值(度)，
+⽤于判定是否属于同⼀区域
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+输⼊输出的表⾯⽹格对象
+说明：
+同时⽀持三⻆形和四边形混合⽹格且⾮流形边(连接⾯⽚数≠2)不会触发区域合并
+警告：
+会修改surfaceMesh的regions属性，特征⻆度应在0-180度之间，⽹格应保证流形性(除边界外)
+8.10 createGeometryCurve
+Tiger_API void createGeometryCurve(const std::array<double, 3> &p0,
+                                   const std::array<double, 3> &p1,
+                                   TiGER::GeometryCurve &line);
+功能：
+创建直线⼏何曲线对象
+输⼊参数
+参数名
+类型
+描述
+p0
+const std::array<double, 3> &
+直线起点坐标
+p1
+const std::array<double, 3> &
+直线终点坐标
+输出参数
+参数名
+类型
+描述
+line
+TiGER::GeometryCurve &
+输出的⼏何曲线对象
+说明：
+1.根据两点创建直线⼏何曲线 2.设置曲线的各种计算函数： (1) 位置计算函数(d0Function) (2) ⼀阶导数函数(d1Function)
+(3) ⼆阶导数函数(d2Function) (4) ⻓度计算函数(getTotalLenthFunction) (5) 投影函数(projectFunction) (6) 弧⻓转坐标函数
+(arcToCoordinateFunction)
+8.11 createGeometrySurface
+Tiger_API void createGeometrySurface(const std::array<double, 3> &p0,
+                                     const std::array<double, 3> &basis1,
+                                     const std::array<double, 3> &basis2,
+                                     TiGER::GeometrySurface &plane);
+功能：
+创建平⾯⼏何曲⾯对象
+输⼊参数
+参数名
+类型
+描述
+p0
+const std::array<double, 3> &
+平⾯原点坐标
+basis1
+const std::array<double, 3> &
+平⾯第⼀个基向量
+basis2
+const std::array<double, 3> &
+平⾯第⼆个基向量
+输出参数
+参数名
+类型
+描述
+plane
+TiGER::GeometrySurface &
+输出的⼏何曲⾯对象
+说明：
+1.两个基向量应该线性⽆关 2.UV参数范围默认为[0,1]×[0,1] 3.平⾯法向量为basis1×basis2 功能说明： 1.根据原点和两个基
+向量创建平⾯⼏何曲⾯ 2.设置曲⾯的各种计算函数： （1） 位置计算函数(d0Function) （2） ⼀阶导数函数(d1Function)
+（3） ⼆阶导数函数(d2Function) （4） UV范围函数(getUVScaleFunction) （5） 投影函数(projectFunction)
+8.12 deformMesh
+Tiger_API int deformMesh(const TiGER::Geometry &geometry,
+                         const std::vector<std::array<double, 3>> &surfCoords,
+                         const std::vector<std::array<double, 3>> &tempCoords,
+                         const std::vector<int> &surfGlbID,
+                         TiGER::VolumeMesh &volumeOut,
+                         double rRange);
+功能：
+使⽤径向基函数(RBF)进⾏⽹格变形
+输⼊参数
+参数名
+类型
+描述
+geometry
+const TiGER::Geometry &
+⼏何体对象(包含曲⾯信息)
+surfCoords
+const std::vector<std::array<double, 3>> &
+表⾯节点坐标向量
+tempCoords
+const std::vector<std::array<double, 3>> &
+临时坐标向量
+(变形后的表⾯节点坐标)
+surfGlbID
+const std::vector<int> &
+表⾯节点的全局ID向量
+rRange
+double
+影响半径的缩放因⼦
+输出参数
+参数名
+类型
+描述
+volumeOut
+TiGER::VolumeMesh &
+输出体积⽹格(将被修改)
+返回值
+类型
+描述
+int
+返回状态码(0表⽰成功，1表⽰⽆表⾯节点)
+8.13 projectMesh
+Tiger_API int projectMesh(const TiGER::VolumeMesh &volumeIn,
+                         const TiGER::Geometry geometry,
+                         const std::vector<int> &surfGlbID,
+                         std::vector<std::array<double, 3>> &surfCoords,
+                         TiGER::VolumeMesh &volumeOut,
+                         bool isRBF = false);
+功能：
+对输⼊的体⽹格进⾏投影
+输⼊参数
+参数名
+类型
+描述
+volumeIn
+const TiGER::VolumeMesh &
+输⼊体积⽹格(原始未变形⽹格)
+geometry
+const TiGER::Geometry
+⼏何体对象(包含曲⾯信息)
+surfGlbID
+const std::vector<int> &
+表⾯节点的全局ID向量
+surfCoords
+std::vector<std::array<double, 3>> &
+表⾯节点坐标向量
+isRBF
+bool
+投影后是否进⾏RBF变形
+输出参数
+参数名
+类型
+描述
+volumeOut
+TiGER::VolumeMesh &
+输出体积⽹格(变形后的⽹格)
+返回值
+类型
+描述
+int
+返回状态码(0表⽰成功，1表⽰⽆表⾯节点)
+8.14 deleteFaces
+Tiger_API void deleteFaces(TiGER::SurfaceMesh &mesh, int faceID);
+功能：
+删除表⾯⽹格中指定ID的⾯⽚
+输⼊参数
+参数名
+类型
+描述
+faceID
+int
+要删除的⾯⽚ID
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象(将被修改)
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象(将被修改)
+说明：
+删除⾯⽚后会⾃动删除悬挂点
+8.15 deleteHangingFaces
+Tiger_API void deleteHangingFaces(TiGER::SurfaceMesh &mesh);
+功能：
+删除表⾯⽹格中的悬挂⾯⽚
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象(将被修改)
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象(将被修改)
+说明：
+会级联删除相邻的可能悬挂⾯⽚（悬挂⾯⽚是指⾄少有⼀条边不被其他⾯⽚共享的⾯⽚）
+8.16 deleteIsolatedPoints
+Tiger_API void deleteIsolatedPoints(TiGER::SurfaceMesh &mesh);
+功能：
+删除表⾯⽹格中的悬挂顶点，更新⾯索引
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象(将被修改)
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象(将被修改)
+说明：
+会同时清理包含悬挂顶点的边
+8.17 detectPointDuplicates
+Tiger_API int detectPointDuplicates(const std::vector<std::array<double, 3>> &pointsIn,
+                                    const double eps,
+                                    std::vector<int> &dsuPre);
+功能：
+dsuPre记录⾸个在容差内的相同点的下标，如果没有则为-1
+输⼊参数
+参数名
+类型
+描述
+pointsIn
+const std::vector<std::array<double, 3>> &
+输⼊的点
+eps
+const double
+去重的容差
+输出参数
+参数名
+类型
+描述
+dsuPre
+std::vector<int> &
+返回与点⻓相同的数组
+返回值
+类型
+描述
+int
+重复点的个数
+8.18 getFeatureEdges
+Tiger_API void getFeatureEdges(const SurfaceMesh &mesh,
+                               std::vector<std::array<int, 2>> &featureEdge);
+功能：
+查找表⾯⽹格中的特征边
+输⼊参数
+参数名
+类型
+描述
+mesh
+const SurfaceMesh &
+输⼊的表⾯⽹格
+输出参数
+参数名
+类型
+描述
+featureEdge
+std::vector<std::array<int, 2>> &
+输出的特征边集合
+警告：
+会修改surfaceMesh的regions属性，特征⻆度应在0-180度之间，⽹格应保证流形性(除边界外)
+8.19 getFeatureEdges
+Tiger_API void getFeatureEdges(TiGER::SurfaceMesh &mesh, int featureFace0, int featureFace1);
+功能：
+获取两个特征⾯之间的特征边
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+featureFace0
+int
+第⼀个特征⾯的区域ID
+featureFace1
+int
+第⼆个特征⾯的区域ID
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+8.20 getFeatureEdges
+Tiger_API void getFeatureEdges(TiGER::SurfaceMesh &mesh, int featureFace);
+功能：
+获取指定特征⾯的特征边
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+featureFace
+int
+特征⾯的区域ID
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+8.21 getFeatureEdges
+Tiger_API void getFeatureEdges(TiGER::SurfaceMesh &mesh);
+功能：
+提取表⾯⽹格中的所有特征边
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+8.22 getFeatureEdges
+Tiger_API void getFeatureEdges(TiGER::SurfaceMesh &mesh, double angle);
+功能：
+根据⼆⾯⻆提取特征边
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+angle
+double
+⼆⾯⻆阈值（度）
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+8.23 getFeatureEdges
+Tiger_API void getFeatureEdges(const std::string &fileName, TiGER::SurfaceMesh &mesh);
+功能：
+从⽂件中读取特征边信息并应⽤到⽹格
+输⼊参数
+参数名
+类型
+描述
+fileName
+const std::string &
+包含特征边信息的⽂件路径
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+说明：
+会修改surfaceMesh的edges属性
+！！！跳过⾮ .h ⽂件：tiger/tools/include/list_to_matrix.hpp
+8.24 markSurfaceMesh
+Tiger_API void markSurfaceMesh(const TiGER::SurfaceMesh &input, TiGER::SurfaceMesh &output);
+功能：
+为输出⾯⽹格添加ID属性（基于输⼊⽹格的属性映射）
+输⼊参数
+参数名
+类型
+描述
+input
+const TiGER::SurfaceMesh &
+输⼊⾯⽹格（包含原始顶点、
+⾯⽚和属性信息）
+输出参数
+参数名
+类型
+描述
+output
+TiGER::SurfaceMesh &
+输出⾯⽹格（将添加属性信息）
+8.25 markSurfaceMesh
+Tiger_API void markSurfaceMesh(const TiGER::Geometry &input, TiGER::SurfaceMesh &output);
+功能：
+为输出⾯⽹格添加ID属性（基于⼏何表⾯投影）
+输⼊参数
+参数名
+类型
+描述
+input
+const TiGER::Geometry &
+输⼊⼏何体（包含⼏何表⾯信息）
+输出参数
+参数名
+类型
+描述
+output
+TiGER::SurfaceMesh &
+输出⾯⽹格（将添加属性信息）
+8.26 markSurfaceMesh
+Tiger_API void markSurfaceMesh(const TiGER::SurfaceMesh &input,
+                               TiGER::SurfaceMesh &output,
+                               std::map<int, int> &mp,
+                               double eps,
+                               bool flag);
+功能：
+为输出⾯⽹格添加带优先级的ID属性
+输⼊参数
+参数名
+类型
+描述
+input
+const TiGER::SurfaceMesh &
+输⼊⾯⽹格，包含顶点坐标、
+三⻆形⾯⽚和属性标记
+mp
+std::map<int, int> &
+优先级映射表，
+定义各surface_id的优先级
+eps
+double
+初始搜索半径，
+⽤于邻近⾯⽚搜索
+flag
+bool
+匹配策略标志，
+false表⽰最近距离模式，
+true表⽰优先级模式
+输出参数
+参数名
+类型
+描述
+output
+TiGER::SurfaceMesh &
+输出⾯⽹格，
+将接收计算得到的属性标记
+8.27 markSurfaceMesh
+Tiger_API void markSurfaceMesh(const TiGER::SurfaceMesh &input,
+                               TiGER::SurfaceMesh &output,
+                               double theta,
+                               double scale,
+                               int minClusterSize,
+                               int height);
+功能：
+快速为输出⾯⽹格添加ID属性（基于聚类采样）
+输⼊参数
+参数名
+类型
+描述
+input
+const TiGER::SurfaceMesh &
+输⼊⾯⽹格，包含顶点坐标、
+三⻆形⾯⽚和属性标记
+theta
+double
+特征边检测阈值（⻆度阈值）
+scale
+double
+聚类采样⽐例
+minClusterSize
+int
+最⼩聚类⼤⼩
+height
+int
+三⻆形采样⾼度
+输出参数
+参数名
+类型
+描述
+output
+TiGER::SurfaceMesh &
+输出⾯⽹格，
+将接收计算得到的属性标记
+！！！跳过⾮ .h ⽂件：tiger/tools/include/matrix_to_list.hpp
+8.28 mergeElements
+Tiger_API void mergeElements(TiGER::SurfaceMesh &mesh);
+功能：
+合并⾯⽹格中的重复单元
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+表⾯⽹格对象（输⼊输出参数）
+8.29 mergeMesh
+Tiger_API void mergeMesh(const std::vector<TiGER::SurfaceMesh> &input,
+                         TiGER::SurfaceMesh &output,
+                         bool inheritAttributes = false);
+功能：
+合并多个表⾯⽹格到⽬标⽹格
+输⼊参数
+参数名
+类型
+描述
+input
+const std::vector<TiGER::SurfaceMesh> &
+输⼊⾯⽹格集合
+输出参数
+参数名
+类型
+描述
+output
+TiGER::SurfaceMesh &
+合并后的⾯⽹格
+8.30 mergeMesh
+Tiger_API void mergeMesh(const std::vector<TiGER::VolumeMesh> &input,
+                         TiGER::VolumeMesh &output,
+                         bool inheritAttributes = false);
+功能：
+合并多个体⾯⽹格、表⾯⽹格到⽬标⽹格
+输⼊参数
+参数名
+类型
+描述
+input
+const std::vector<TiGER::VolumeMesh> &
+输⼊体⽹格集合
+输出参数
+参数名
+类型
+描述
+output
+TiGER::VolumeMesh &
+合并后的体⾯⽹格
+8.31 readMesh
+Tiger_API bool readMesh(const std::string &path, TiGER::SurfaceMesh &surfMesh);
+功能：
+读取⾯⽹格数据
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+读取⽂件路径
+输出参数
+参数名
+类型
+描述
+surfMesh
+TiGER::SurfaceMesh &
+存⼊⾯⽹格结构
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前⽀持读⼊vtk2.0/vtk3.0/vtk4.2/vtk5.1/mesh/pls/ply/obj/facet版本⽂件
+8.32 readMesh
+Tiger_API bool readMesh(const std::string &path, TiGER::VolumeMesh &volMesh);
+功能：
+读取体⽹格数据
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+读取⽂件路径
+输出参数
+参数名
+类型
+描述
+volMesh
+TiGER::VolumeMesh &
+存⼊⾯⽹格结构
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前⽀持读⼊vtk2.0/vtk3.0/vtk4.2/vtk5.1版本⽂件
+8.33 writeMesh
+Tiger_API bool writeMesh(const std::string &path,
+                         const TiGER::LineMesh &lineMesh,
+                         const std::string &markPattern = std::string());
+功能：
+写出线⽹格数据
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+输出路径
+lineMesh
+const TiGER::LineMesh &
+需要输出的线⽹格数据
+markPattern
+std::string
+标记模式，默认为空
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前只⽀持输出vtk格式
+8.34 writeMesh
+Tiger_API bool writeMesh(const std::string &path,
+                         const TiGER::SurfaceMesh &surfMesh,
+                         const std::string &markPattern = std::string(""));
+功能：
+写出⾯⽹格数据
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+输出路径
+surfMesh
+const TiGER::SurfaceMesh &
+需要输出的⾯⽹格数据
+markPattern
+std::string
+标记模式，默认为空
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前只⽀持输出vtk/obj/mesh/ply/pls/facet
+8.35 writeMesh
+Tiger_API bool writeMesh(const std::string &path,
+                         const TiGER::VolumeMesh &volMesh,
+                         const std::string &markPattern = std::string(""));
+功能：
+写出体⽹格数据
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+输出路径
+volMesh
+const TiGER::VolumeMesh &
+需要输出的体⽹格数据
+markPattern
+std::string
+标记模式，默认为空
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前只⽀持输出vtk
+8.36 writeMesh
+Tiger_API bool writeMesh(const std::string &path,
+                         const TiGER::SurfaceMesh &surfMesh,
+                         const TiGER::VolumeMesh &volMesh,
+                         const std::string &markPattern = std::string(""));
+功能：
+写出体⽹格和⾯⽹格数据
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+输出路径
+surfMesh
+const TiGER::SurfaceMesh &
+需要输出的⾯⽹格数据
+volMesh
+const TiGER::VolumeMesh &
+需要输出的体⽹格数据
+markPattern
+std::string
+标记模式，默认为空
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前只⽀持输出vtk
+8.37 writeMesh
+Tiger_API bool writeMesh(const std::string &path,
+                         const TiGER::SurfaceMesh &surfMesh,
+                         int &cou,
+                         std::map<int, double> &mpd,
+                         std::map<int, std::vector<int>> &mpi,
+                         const std::string &markPattern = std::string(""));
+功能：
+将带有EPSILON数据的表⾯⽹格写⼊VTK格式⽂件
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+输出路径
+surfMesh
+const TiGER::SurfaceMesh &
+需要输出的⾯⽹格数据
+cou
+int &
+EPSILON数据条⽬计数器
+mpd
+std::map<int, double> &
+EPSILON值映射表（条⽬ID-
+>EPSILON值）
+mpi
+std::map<int, std::vector<int>> &
+EPSILON关联点映射表（条⽬ID->
+顶点ID列表）
+markPattern
+std::string
+标记模式，默认为空
+返回值
+类型
+描述
+bool
+是否成功
+说明：
+⽬前只⽀持输出vtk
+8.38 pathInfo
+Tiger_API void pathInfo(const std::string &path,
+                        std::string &dirName,
+                        std::string &baseName,
+                        std::string &extension,
+                        std::string &fileName);
+功能：
+提取路径的各个组成部分
+输⼊参数
+参数名
+类型
+描述
+path
+const std::string &
+输⼊路径
+输出参数
+参数名
+类型
+描述
+dirName
+std::string &
+⽬录部分（含结尾分隔符）
+baseName
+std::string &
+最后⼀级名称（含扩展名）
+extension
+std::string &
+扩展名（含点）
+fileName
+std::string &
+⽂件名（不含扩展名）
+8.39 sweptPrism
+Tiger_API void sweptPrism(const SurfaceMesh &input,
+                          VolumeMesh &output,
+                          const std::vector<double> &heights);
+功能：
+通过扫掠表⾯⽹格⽣成棱柱体体积⽹格, 该函数将三⻆表⾯⽹格沿法线⽅向按指定⾼度进⾏多层扫掠，⽣成三维棱柱体体
+积⽹格
+输⼊参数
+参数名
+类型
+描述
+input
+const SurfaceMesh &
+输⼊表⾯⽹格（三⻆⽹格）
+heights
+const std::vector<double> &
+各层扫掠⾼度值数组
+输出参数
+参数名
+类型
+描述
+output
+VolumeMesh &
+输出的体积⽹格（棱柱单元）
+8.40 prismToTetra
+Tiger_API void prismToTetra(const VolumeMesh &input, VolumeMesh &output);
+功能：
+将体⽹格中的三棱柱切割成四⾯体
+输⼊参数
+参数名
+类型
+描述
+input
+const VolumeMesh &
+输⼊的含有三棱柱的体⽹格
+输出参数
+参数名
+类型
+描述
+output
+VolumeMesh &
+输⼊的仅含有四⾯体的体⽹格
+8.41 pyramidSurface
+Tiger_API void pyramidSurface(const TiGER::SurfaceMesh &input,
+                              TiGER::VolumeMesh &volOutput,
+                              TiGER::SurfaceMesh &surfOutput);
+功能：
+将四边形表⾯⽹格转换为⾦字塔形体积⽹格并⽣成对应表⾯⽹格
+输⼊参数
+参数名
+类型
+描述
+input
+const TiGER::SurfaceMesh &
+输⼊表⾯⽹格
+（包含三⻆形和四边形⾯⽚）
+输出参数
+参数名
+类型
+描述
+volOutput
+TiGER::VolumeMesh &
+输出体积⽹格（⾦字塔元素存储）
+surfOutput
+TiGER::SurfaceMesh &
+输出表⾯⽹格
+（包含原始⾯⽚和新⽣成三⻆形）
+警告：
+要求输⼊四边形必须为平⾯四边形，否则⽣成的⾦字塔形状可能异常
+8.42 convertQuadsToTris
+Tiger_API void convertQuadsToTris(const SurfaceMesh &quadsMesh,
+                                  SurfaceMesh &trisMesh,
+                                  std::unordered_map<int, std::pair<int, int>> &qToT);
+功能：
+将含四边形的表⾯⽹格转换为全三⻆形⽹格
+输⼊参数
+参数名
+类型
+描述
+quadsMesh
+const SurfaceMesh &
+输⼊四边形⽹格
+输出参数
+参数名
+类型
+描述
+trisMesh
+SurfaceMesh &
+输出三⻆形⽹格
+（⾃动继承坐标并清空四边形数据）
+qToT
+std::unordered_map<int, std::pair<int, int>>
+&
+映射表：四边形索引 ->
+(三⻆形索引1, 三⻆形索引2)
+8.43 resetOrientations
+Tiger_API void resetOrientations(TiGER::SurfaceMesh &mesh);
+功能：
+重置⽹格⾯⽚⽅向并更新块标记
+输⼊参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+需要更新绕向的⾯⽹格
+输出参数
+参数名
+类型
+描述
+mesh
+TiGER::SurfaceMesh &
+需要更新绕向的⾯⽹格
+说明：
+标记数组将被更新在attribute_cell_int中
+警告：
+⾮流形边会被忽略但处理会继续执⾏
+8.44 resetOrientations
+Tiger_API void resetOrientations(const std::vector<std::vector<double>> &pList,
+                                 std::vector<std::vector<int>> &fList,
+                                 std::vector<int> &marks);
+功能：
+重置⽹格⾯⽚⽅向并更新块标记
+输⼊参数
+参数名
+类型
+描述
+pList
+const std::vector<std::vector<double>> &
+顶点坐标列表
+fList
+std::vector<std::vector<int>> &
+⾯⽚索引列表，
+如果为三⻆形四边形的混合⽹格，
+对于三⻆形列表的第四列将会被填充为-1
+输出参数
+参数名
+类型
+描述
+fList
+std::vector<std::vector<int>> &
+⾯⽚索引列表，
+如果为三⻆形四边形的混合⽹格，
+对于三⻆形列表的第四列将会被填充为-1
+marks
+std::vector<int> &
+输出的⾯⽚所属块标记列表
+警告：
+⾮流形边会被忽略但处理会继续执⾏
+8.45 resetOrientations
+Tiger_API void resetOrientations(const Eigen::MatrixXd &pMat,
+                                 Eigen::MatrixXi &fMat,
+                                 Eigen::VectorXi &marks);
+功能：
+重置⽹格⾯⽚⽅向并更新块标记
+输⼊参数
+参数名
+类型
+描述
+pMat
+const Eigen::MatrixXd &
+顶点坐标矩阵
+参数名
+类型
+描述
+fMat
+Eigen::MatrixXi &
+⾯⽚索引矩阵，
+传⼊时如果为三⻆形四边形混合矩阵，
+对于三⻆形的第四列应设为-1，
+否则会被当做四边形处理
+输出参数
+参数名
+类型
+描述
+fMat
+Eigen::MatrixXi &
+⾯⽚索引矩阵，
+传⼊时如果为三⻆形四边形混合矩阵，
+对于三⻆形的第四列应设为-1，
+否则会被当做四边形处理
+marks
+Eigen::VectorXi &
+输出的⾯⽚块标记向量
+警告：
+⾮流形边会被忽略但处理会继续执⾏
+8.46 subdivideGrid
+Tiger_API void subdivideGrid(const TiGER::SurfaceMesh &input,
+                             TiGER::SurfaceMesh &output,
+                             int subdivisionTimes);
+功能：
+三⻆形⽹格细分算法（Loop细分）
+输⼊参数
+参数名
+类型
+描述
+input
+const TiGER::SurfaceMesh &
+输⼊表⾯⽹格
+subdivisionTimes
+int
+细分次数
+输出参数
+参数名
+类型
+描述
+output
+TiGER::SurfaceMesh &
+输出细分后的⽹格
+8.47 tigerAbout
+Tiger_API std::string tigerAbout();
+功能：
+返回TiGER的版本以及编译环境
+返回值
+类型
+描述
+std::string
+版本信息
+类定义参考
+类参考
+C1 GeometryCurve
+struct GeometryCurve {
+    std::function<std::array<double, 3>(const double &u)> d0Function;
+    std::function<void(const double &u, std::array<double, 3> &du)> d1Function;
+    std::function<void(const double &u, std::array<double, 3> &duu)> d2Function;
+    std::function<void(const std::array<double, 3> &, const double &, const double &, double &)>
+        projectFunction;
+    std::function<
+        void(const std::array<double, 3> &, const double &, const double &, double &, double &)>
+        projectFunction_dis;
+    std::function<void(const double &arc_length, std::array<double, 3> &xyz, double &u)>
+        arcToCoordinateFunction;
+    std::function<double(double &para)> paramToArcLength;
+    std::function<double()> getTotalLenthFunction;
+    std::function<std::array<double, 2>()> getUVScaleFunction;
+    std::function<void()> SmoothCurve;
+};
+ GeometryCurve ，抽象⼏何曲线结构体，核⼼组件包括：
+ d0Function() ：根据参数 u 计算曲线上的三维坐标点。
+ d1Function() ：计算曲线在参数 u 处的⼀阶导向量du。
+ d2Function() ：计算曲线在参数 u 处的⼆阶导向量duu。
+ projectFunction() ：将空间点投影到曲线，返回参数值 res_u 。
+ projectFunction_dis() ：在标准投影功能的基础上，返回投影距离值 dis 。
+ arcToCoordinateFunction() ：根据弧⻓ arc_length 查找对应的坐标 xyz 和参数 u 。
+ paramToArcLength() ：建⽴参数 para 与弧⻓的微分关系。
+ getTotalLenthFunction() ：返回曲线的精确⻓度。
+ getUVScaleFunction() ：返回曲线的参数定义域{umin, umax}，为参数化计算和⽹格划分提供边界条件。
+ SmoothCurve() ：对曲线进⾏光滑处理操作。
+C2 GeometrySurface
+struct GeometrySurface {
+    std::function<void *()> getptr;
+    std::function<std::array<double, 3>(std::array<double, 2> uv)> d0Function;
+    std::function<
+        void(const std::array<double, 2> &, std::array<double, 3> &, std::array<double, 3> &)>
+        d1Function;
+    std::function<void(const std::array<double, 2> &,
+                       std::array<double, 3> &,
+                       std::array<double, 3> &,
+                       std::array<double, 3> &)>
+        d2Function;
+    std::function<void(const std::array<double, 3> &,
+                       const double &,
+                       const std::array<double, 2> &,
+                       std::array<double, 2> &)>
+        projectFunction;
+    std::function<std::array<double, 4>()> getUVScaleFunction;
+    std::function<void()> SmoothFace;
+};
+ GeometrySurface ，抽象⼏何曲⾯结构体，核⼼组件包括：
+ getptr() ：返回内部曲⾯对象的原始指针。
+ d0Function() ：输⼊ UV 参数（{u, v}），返回对应的三维空间坐标 {x, y, z}。
+ d1Function() ：计算曲⾯在给定 {u, v} 处的 U、V ⽅向⼀阶导向量。
+ d2Function() ：计算 U ⽅向⼆阶导、V ⽅向⼆阶导及 UV 混合⼆阶导。
+ projectFunction() ：将三维空间点投影到曲⾯上，返回投影点的UV坐标 {u, v}。
+ getUVScaleFunction() ：返回曲⾯的UV参数域范围，⽤于描述参数空间的定义域。
+ SmoothFace() ：对曲⾯进⾏光滑处理操作。
+C3 Geometry
+struct Geometry {
+    std::vector<std::shared_ptr<GeometryCurve>> curves_;
+    std::vector<std::shared_ptr<GeometrySurface>> surfaces_;
+    std::vector<std::vector<int>> topo_surf_to_curves_;
+    std::vector<std::vector<int>> topo_body_to_surfs_;
+    std::map<int, std::string> mp_index_name;
+};
+ Geometry ，抽象⼏何结构体，核⼼组件包括：
+ curves_ ：⼏何曲线集合，每个元素为 GeometryCurve 的共享指针。
+ surfaces_ ：⼏何曲⾯集合，每个元素为 GeometrySurface 的共享指针。
+ topo_surf_to_curves_ ：⾯到曲线的拓扑映射，第 i 个⾯由哪些边界曲线定义。
+ topo_body_to_surfs_ ：体到⾯的拓扑映射，第 i 个⼏何体由哪些曲⾯围成。
+ mp_index_name ：⾯索引到名称的映射表，⽤于⾯命名、识别与导出。
+C4 readModelParameters
+struct readModelParameters : public APIPara {
+public:
+    readModelParameters()
+        : heal(39)
+        , getname_flag(false)
+        , bool_flag(true)
+        , divideclosed_flag(true)
+        , bool_para(1) {};
+    DEFINE_SETTER(bool, getname_flag, readModelParameters, false);
+    DEFINE_SETTER(bool, bool_flag, readModelParameters, true);
+    DEFINE_SETTER(bool, divideclosed_flag, readModelParameters, true);
+    DEFINE_SETTER(int, heal, readModelParameters, 39);
+    DEFINE_SETTER(int, bool_para, readModelParameters, 1);
+};
+ readModelParameters 类继承⾃  APIPara ，⽤于设置读取模型时的各类参数，包括是否执⾏修复、是否对封闭曲⾯
+进⾏切割等。
+ heal ：设置是否在读取模型时修复⼏何错误。
+ divideclosed_flag ：设置是否对封闭曲⾯进⾏分割。
+ getname_flag ：设置是否读取模型名称
+ bool_flag ：
+ bool_para ：
+C5 generateStlParameters
+struct generateStlParameters : public APIPara {
+public:
+    generateStlParameters()
+        : Deflection(0.001)
+        , Angle(5)
+        , Relative(true)
+        , InParallel(true)
+        , MinSize(1e-7)
+        , InternalVerticesMode(true)
+        , ControlSurfaceDeflection(true) {};
+    DEFINE_SETTER(double, Deflection, generateStlParameters, 0.001);
+    DEFINE_SETTER(double, Angle, generateStlParameters, 5);
+    DEFINE_SETTER(double, MinSize, generateStlParameters, 1e-7);
+    DEFINE_SETTER(bool, Relative, generateStlParameters, true);
+    DEFINE_SETTER(bool, InParallel, generateStlParameters, true);
+    DEFINE_SETTER(bool, InternalVerticesMode, generateStlParameters, true);
+    DEFINE_SETTER(bool, ControlSurfaceDeflection, generateStlParameters, true);
+};
+ generateStlParameters 类继承⾃  APIPara ，⽤于设置离散化的各项参数，包括⽹格精度，最⼩尺⼨，⻆度精度
+等。
+ Deflection ：⽹格精度（默认值：  0.001 ），控制离散化的误差，即三⻆形顶点到真实⼏何⾯之间的最⼤距离。
+ Angle ：⻆度精度（默认值：  5 ），影响STL⽹格的离散化⻆度阈值，限制⼀个三⻆⾯相对于其相邻三⻆⾯法线之间的
+最⼤夹⻆。
+ MinSize ：最⼩尺⼨（默认值：  1e-7 ），控制⽣成⽹格单元的最⼩尺⼨。
+ Relative ：是否使⽤相对误差（默认值：  true ），若为 true，则 Deflection 代表⼏何尺⼨的⽐例，若为 false，则
+Deflection 为绝对值。
+ InParallel ：是否启⽤并⾏计算（默认为true）
+ InternalVerticesMode ：
+ ControlSurfaceDeflection ：是否控制表⾯偏移（默认值：  true ），为 true 时，对整个表⾯严格限制在 Deflection
+偏差内，为false，可根据三⻆形局部情况做部分放宽
+C6 generateStlDTParameters
+struct generateStlDTParameters : public APIPara {
+public:
+    generateStlDTParameters()
+        : Deflection(0.001)
+        , Angle(5)
+        , Layer(3)
+        , holeLayer({})
+        , sizealpha(0.7)
+        , demension(10)
+        , delta(0.1)
+        , initU(15)
+        , initV(15) {};
+    DEFINE_SETTER(double, Deflection, generateStlDTParameters, 0.001);
+    DEFINE_SETTER(double, Angle, generateStlDTParameters, 5);
+    DEFINE_SETTER(int, Layer, generateStlDTParameters, 3);
+    DEFINE_SETTER(std::vector<int>, holeLayer, generateStlDTParameters, {});
+    DEFINE_SETTER(double, sizealpha, generateStlDTParameters, 0.7);
+    DEFINE_SETTER(int, demension, generateStlDTParameters, 10);
+    DEFINE_SETTER(double, delta, generateStlDTParameters, 0.1);
+    DEFINE_SETTER(int, initU, generateStlDTParameters, 15);
+    DEFINE_SETTER(int, initV, generateStlDTParameters, 15);
+};
+ generateStlDTParameters 类继承⾃  APIPara ，结构体⽤于存储⽣成STL⽹格并进⾏DT优化的相关参数，涉及⽹格
+精度、层数、尺⼨因⼦等设置。
+ Deflection ：⽹格精度（默认值：  0.001 ），控制离散化的误差，即三⻆形顶点到真实⼏何⾯之间的最⼤距离。
+ Angle ：⻆度精度（默认值：  5 ），影响STL⽹格的离散化⻆度阈值，限制⼀个三⻆⾯相对于其相邻三⻆⾯法线之间的
+最⼤夹⻆。
+ Layer ：
+ sizealpha ：
+ demension ：
+ delta ：
+ initU ：
+ initV ：
+ holeLayer ：
+C7 CurveBParameters
+struct CurveBParameters : public APIPara {
+public:
+    CurveBParameters()
+        : Deflection(0.001),
+        Angle(5),
+        Layer(5)
+    {};
+    DEFINE_SETTER(double, Deflection, CurveBParameters, 0.001);
+    DEFINE_SETTER(double, Angle, CurveBParameters, 5);
+    DEFINE_SETTER(int, Layer, CurveBParameters, 5);
+};
+ CurveBParameters 结构体继承⾃  APIPara ，⽤于控制曲线⽹格⽣成或离散化过程中的参数设定，特别适⽤于边界曲
+线或特征曲线的离散控制场景。
+ Deflection ：离散偏差（默认值：0.001），控制⽣成曲线上的点与真实曲线之间的最⼤允许距离，越⼩⽣成点越多，
+精度越⾼。
+ Angle ：⻆度阈值（默认值：5），限制曲线离散化时相邻切线夹⻆最⼤值，值越⼩表⽰对曲率变化越敏感。
+ Layer ：
+C8 SizeField
+class SizeField {
+public:
+    virtual double getsize(const double &x, const double &y, const double &z) = 0;
+    virtual double getdistance(const double &x, const double &y, const double &z) = 0;
+    void setVaild() { this->vaild = true; }
+    void setInvaild() { this->vaild = false; }
+    bool ifVaild() { return this->vaild; }
+    enum SizefieldType type;
+private:
+    bool vaild = true;
+};
+ SizeField 作为抽象基类，定义了所有⽹格源（点源、线源、背景⽹格等）的统⼀接⼝。
+各派⽣类通过重写基类的纯虚函数  getsize() ，计算在单⼀⽹格源影响下，空间点 P(x,y,z) 处的尺⼨值及其到该点的距
+离。
+在  SizefieldType 中指定了当前⽹格源的类型。
+C9 SizefieldType
+enum SizefieldType {
+    Point,
+    Line,
+    Triangle,
+    Cubic,
+    Curve,
+    Polygon,
+    Circle,
+    Cylinder,
+    Sphere,
+    Prism,
+    Ellipsoid,
+    Boundary,
+    Generals,
+    Function,
+    Backgroundmesh
+};
+ SizefieldType 中定义了当前已实现的所有源类型。
+C10 Functionsizefield
+class Functionsizefield : public TiGER::SizeField {
+public:
+    std::function<double(const double&, const double&, const double&)> Function;
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ Functionsizefield 类实现了⼀个⽤⼾⾃定义的函数尺⼨场，包含三个核⼼成员：
+ Function ：⽤⼾⾃定义传⼊的关于点（x,y,z）获得尺⼨值的函数。
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回函数尺⼨场在该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离（在函数尺⼨场中距离⽆意义）。
+C11 Constsizefield
+class constsizefield : public TiGER::SizeField {
+public:
+    double size;
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ constsizefield 类实现了⼀个恒定尺⼨场，包含三个核⼼成员：
+ size ：存储固定的尺⼨值。
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回常量尺⼨场在该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离（在常量尺⼨场中距离⽆意义）。
+C12 PointSource
+class PointSource : public TiGER::SizeField {
+public:
+    TiGER::PointSourceParameters args;
+    PointSource(const TiGER::PointSourceParameters params):args(params){}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+}
+ pointSource 类继承⾃  SizeField ，实现点源尺⼨场控制，核⼼组件包括：
+ args ：点源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回点源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C13 LineSource
+class LineSource : public TiGER::SizeField {
+public:
+    TiGER::LineSourceParameters args;
+    LineSource(const TiGER::LineSourceParameters params) :args(params){}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ LineSource 类继承⾃  SizeField ，实现线源尺⼨场控制，核⼼组件包括：
+ args ：线源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回线源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C14 TriangleSource
+class TriangleSource : public TiGER::SizeField {
+public:
+    TiGER::TriangleSourceParameters args;
+    TriangleSource(const TiGER::TriangleSourceParameters params) :args(params){}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ TriangleSource 类继承⾃  SizeField ，实现三⻆形源尺⼨场控制，核⼼组件包括：
+ args ：三⻆形源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回三⻆形源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C15 CubicSource
+class CubicSource : public TiGER::SizeField {
+public:
+    TiGER::CubicSourceParameters args;
+    CubicSource(const TiGER::CubicSourceParameters params) :args(params){}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ CubicSource 类继承⾃  SizeField ，实现⽴⽅源尺⼨场控制，核⼼组件包括：
+ args ：；⽴⽅源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回⽴⽅源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C16 CylinderSource
+class CylinderSource : public TiGER::SizeField {
+public:
+    TiGER::CylinderSourceParameters args;
+    CylinderSource(const TiGER::CylinderSourceParameters params) :args(params) {}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ CylinderSource 类继承⾃  SizeField ，实现圆柱/圆台源尺⼨场控制，核⼼组件包括：
+ args ：；圆柱/圆台源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回圆柱/圆台源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C17 SphereSource
+class SphereSource : public TiGER::SizeField {
+public:
+    TiGER::SphereSourceParameters args;
+    SphereSource(const TiGER::SphereSourceParameters params) :args(params) {}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ SphereSource 类继承⾃  SizeField ，实现球源尺⼨场控制，核⼼组件包括：
+ args ：；球源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回球源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C18 EllipsoidSource
+class EllipsoidSource : public TiGER::SizeField {
+public:
+    TiGER::EllipsoidSourceParameters args;
+    EllipsoidSource(const TiGER::EllipsoidSourceParameters params) :args(params) {}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ EllipsoidSource 类继承⾃  SizeField ，实现椭球源尺⼨场控制，核⼼组件包括：
+ args ：；椭球源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回椭球源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C19 PrismSource
+class PrismSource : public TiGER::SizeField {
+public:
+    TiGER::PrismSourceParameters args;
+    PrismSource(const TiGER::PrismSourceParameters params) :args(params) {}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ PrismSource 类继承⾃  SizeField ，实现棱柱球源尺⼨场控制，核⼼组件包括：
+ args ：棱柱源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回棱柱源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C20 PolygonSource
+class PolygonSource : public TiGER::SizeField {
+public:
+    TiGER::PolygonSourceParameters args;
+    PolygonSource(const TiGER::PolygonSourceParameters params) :args(params) {}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ PolygonSource 类继承⾃  SizeField ，实现多边形源尺⼨场控制，核⼼组件包括：
+ args ：多边形源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回多边形源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C21 GeneralsSource
+class GeneralsSource : public TiGER::SizeField {
+public:
+    TiGER::GeneralsSourceParameters args;
+    TiGER::BinaryTree<Eigen::Matrix3d> octree;
+    GeneralsSource(const TiGER::GeneralsSourceParameters params);
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ GeneralsSource 类继承⾃  SizeField ，实现通⽤⼏何源尺⼨场控制，核⼼组件包括：
+ args ：通⽤⼏何源参数属性集合
+ octree ：⼋叉树结构，⽤于加速三⻆⾯⽚查询
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回通⽤⼏何源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C22 BoundarySource
+class BoundarySource : public TiGER::SizeField {
+public:
+    TiGER::BoundaryParameters args;
+    TiGER::BinaryTree<Eigen::Matrix3d> octree;
+    std::vector<double> bary_space;
+    BoundarySource(const TiGER::BoundaryParameters params);
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ BoundarySource 类继承⾃  SizeField ，实现边界驱动源尺⼨场控制，核⼼组件包括：
+ args ：边界驱动源参数属性集合
+ octree ：⼋叉树结构，⽤于加速三⻆⾯⽚查询
+ bary_space ：边界驱动源背景⽹格的初始插值
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回边界驱动源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C23 CurveSource
+class CurveSource : public TiGER::SizeField
+{
+public:
+    TiGER::CurveSourceParameters args;
+    std::vector<double> ratio;
+    TiGER::BinaryTree<Eigen::Matrix3d> octree_;
+    CurveSource(const TiGER::CurveSourceParameters params);
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ CurveSource 类继承⾃  SizeField ，实现曲线源尺⼨场控制，核⼼组件包括：
+ args ：曲线源参数属性集合
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回曲线源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C24 CircleSource
+class CircleSource : public TiGER::SizeField {
+public:
+    TiGER::CircleSourceParameters args;
+    CircleSource(const TiGER::CircleSourceParameters params) :args(params){}
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+};
+ CircleSource 类继承⾃  SizeField ，实现圆源尺⼨场控制，核⼼组件包括：
+ args ：圆源参数属性集合。
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回多边形源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+C25 BackgroundSizefield
+class BackgroundSizefield : public TiGER::SizeField {
+public:
+    TiGER::BackGroundParameters args;
+    TiGER::SurfaceMesh backgroundmesh;
+    TiGER::BinaryTree<Eigen::Matrix3d> octree_;
+    double getsize(const double& x, const double& y, const double& z);
+    double getdistance(const double& x, const double& y, const double& z);
+    void smooth(const int& time);
+    void exportSizeFieldToVTK(const std::string& filePath);
+};
+ BackgroundSizefield 类继承⾃  SizeField ，实现背景尺⼨场控制，核⼼组件包括：
+ args ：背景⽹格源参数属性集合。
+ backgroundmesh ：背景离散表⾯⽹格。
+ octree_ ：⼋叉树结构，加速查询。
+ getsize() ：实现基类  SizeField 的虚函数接⼝，返回背景⽹格源影响下该点的尺⼨值。
+ getdistance() ：实现基类  SizeField 的虚函数接⼝，返回⽹格源与该点的距离。
+ exportSizeFieldToVTK() ：导出尺⼨场到VTK⽂件
+ smooth() ：执⾏尺⼨场平滑处理的函数，根据传⼊次数进⾏迭代
+C26 SizingManager
+struct SizingManager {
+public:
+    int combinetype = 0;
+    std::vector<std::shared_ptr<SizeField>> sf;
+    double getSizeAtPoint(const double &x, const double &y, const double &z);
+};
+ SizingManager 结构体实现尺⼨场管理功能，核⼼组件包括：
+ combinetype ：尺⼨场中多个源情况下计算getSizeAtPoint()时，多个源影响的组合⽅式。
+ sf ：⽹格源对象集合
+ getSizeAtPoint() ：计算当前尺⼨场中所有源影响下点P(x,y,z)处的尺⼨值。
+C27 SourceParameters
+struct SourceParameters : public APIPara {
+    DEFINE_SETTER(int, sizef_version, SourceParameters, 0);
+    DEFINE_SETTER(int, SourceType, SourceParameters, Point);
+    // version=0
+    DEFINE_SETTER(double, sizef_beta, SourceParameters, 1.2);
+    DEFINE_SETTER(double, sizef_sizing_value, SourceParameters, 1);
+    // version=1
+    DEFINE_SETTER(double, sizef_beginSpacing, SourceParameters, 0.5);
+    DEFINE_SETTER(double, sizef_endSpacing, SourceParameters, 0.5);
+    DEFINE_SETTER(double, sizef_beginDecay, SourceParameters, 0.5);
+    DEFINE_SETTER(double, sizef_endDecay, SourceParameters, 0.5);
+    DEFINE_SETTER(int, sizef_spacingtype, SourceParameters, 0);
+};
+ SourceParameters  是⼤多数⽹格源参数类的基类，对起始间距和结束间距进⾏设置，对源类型和间距类型进⾏设置。
+成员说明
+ sizef_version : 指定使⽤的⽹格源的版本 -  sizef_version == 0 时，通
+过  sizef_beta 和  sizef_sizing_value 设置尺⼨值： -  sizef_beta ：衰减系数（>1）
+ sizef_sizing_value : 给定的尺⼨值 -  sizef_version == 1 时，通过  sizef_spacingtype 控制源的空间尺⼨
+过渡：
+ sizef_beginSpacing : 起始间距
+ sizef_endSpacing : 结束间距
+ sizef_beginDecay : 结束衰减
+ sizef_spacingtype : 空间尺⼨过渡模式 -  spacingtype = 0 ：常量分布 ，适⽤于均匀分布源 -  spacingtype = 
+1 ：线性过渡 ，适⽤于线性渐变源 -  spacingtype = 2 ：中⼼轴向周⻓线性过渡，适⽤于圆形/环形源 -
+ spacingtype = 3 ：中⼼点向周⻓过渡，适⽤于具有中⼼对称性的源
+C28 FunctionsizefieldParameters
+struct FunctionsizefieldParameters : SourceParameters {
+    DEFINE_SETTER(SizingFunction, sizef_function, FunctionsizefieldParameters, SizingFunction());
+};
+ FunctionsizefieldParameters 继承于  SourceParameters ，⽤于控制⾃定义函数源的相关参数。
+具体参数有：
+成员说明
+ sizef_function : ⽤⼾传⼊的⾃定义尺⼨函数。
+C29 PointSourceParameters
+struct PointSourceParameters : SourceParameters {
+    using arrayd3 = std::array<double, 3>;
+    DEFINE_SETTER(arrayd3, sizef_xyz, PointSourceParameters, arrayd3{});
+};
+ PointSourceParameters 继承于  SourceParameters ，⽤于控制点源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定点源的空间坐标。
+C30 LineSourceParameters
+struct LineSourceParameters : public SourceParameters {
+    using array2d3 = std::array<std::array<double, 3>, 2>;
+    DEFINE_SETTER(array2d3, sizef_xyz, LineSourceParameters, array2d3{});
+};
+ LineSourceParameters 继承于  SourceParameters ，⽤于控制线源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定线源起点和终点的空间坐标。
+C31 TriangleSourceParameters
+struct TriangleSourceParameters : public SourceParameters {
+    using array3d3 = std::array<std::array<double, 3>, 3>;
+    DEFINE_SETTER(array3d3, sizef_xyz, TriangleSourceParameters, array3d3{});
+};
+ TriangleSourceParameters 继承于  SourceParameters ，⽤于控制三⻆形源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定三⻆形源三个点的空间坐标。
+C32 CubicSourceParameters
+struct CubicSourceParameters : public SourceParameters {
+    using array8d3 = std::array<std::array<double, 3>, 8>;
+    DEFINE_SETTER(array8d3, sizef_xyz, CubicSourceParameters, array8d3{});
+};
+ CubicSourceParameters 继承于  SourceParameters ，⽤于控制⽴⽅体源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定⽴⽅源⼋个点的空间坐标。
+C33 CylinderSourceParameters
+struct CylinderSourceParameters : public SourceParameters {
+    using array2d3 = std::array<std::array<double, 3>, 2>;
+    using arrayd2 = std::array<double, 2>;
+    DEFINE_SETTER(array2d3, sizef_xyz, CylinderSourceParameters, array2d3{});
+    DEFINE_SETTER(arrayd2, sizef_radius, CylinderSourceParameters, arrayd2{});
+};
+ CylinderSourceParameters 继承于  SourceParameters ，⽤于控制圆柱/圆台源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定圆柱/圆台源的中⼼点坐标。
+ sizef_radius : 指定圆柱/圆台源上下顶⾯的半径
+C34 CircleSourceParameters
+struct CircleSourceParameters : public SourceParameters {
+    using arrayd3 = std::array<double, 3>;
+    using arrayd1 = std::array<double, 1>;
+    DEFINE_SETTER(arrayd3, sizef_xyz, CircleSourceParameters, arrayd3{});
+    DEFINE_SETTER(arrayd1, radius, CircleSourceParameters, arrayd1{});
+    DEFINE_SETTER(arrayd3, normal, CircleSourceParameters, arrayd3{});
+};
+ CircleSourceParameters 继承于  SourceParameters ，⽤于控制圆源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定圆源的中⼼点坐标。
+ radius : 指定圆源的半径
+ normal : 指定圆源的法向量
+C35 SphereSourceParameters
+struct SphereSourceParameters : public SourceParameters {
+    using arrayd3 = std::array<double, 3>;
+    using arrayd1 = std::array<double, 1>;
+    DEFINE_SETTER(arrayd3, sizef_xyz, SphereSourceParameters, arrayd3{});
+    DEFINE_SETTER(arrayd1, sizef_radius, SphereSourceParameters, arrayd1{});
+};
+ SphereSourceParameters 继承于  SourceParameters ，⽤于控制球源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定球源的中⼼点坐标。
+ sizef_radius : 指定球源的半径
+C36 EllipsoidSourceParameters
+struct EllipsoidSourceParameters : public SourceParameters {
+    using arrayd3 = std::array<double, 3>;
+    DEFINE_SETTER(arrayd3, sizef_xyz, EllipsoidSourceParameters, arrayd3{});
+    DEFINE_SETTER(arrayd3, sizef_radius, EllipsoidSourceParameters, arrayd3{});
+    DEFINE_SETTER(Eigen::Matrix3d, sizef_rotation, EllipsoidSourceParameters, Eigen::Matrix3d::Zero());
+    DEFINE_SETTER(Eigen::Matrix3d, sizef_Trans, EllipsoidSourceParameters, Eigen::Matrix3d::Zero());
+};
+ EllipsoidSourceParameters 继承于  SourceParameters ，⽤于控制椭球源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定椭球源的中⼼点坐标。
+ sizef_radius : 指定椭球源三个轴⽅向的半径
+ sizef_rotation : 指定椭球源的旋转矩阵
+ sizef_Trans : 指定椭球源的变换矩阵
+C37 PolygonSourceParameters
+struct PolygonSourceParameters : public SourceParameters {
+    using arrayvd3 = std::vector<std::array<double, 3>>;
+    DEFINE_SETTER(arrayvd3, sizef_xyz, PolygonSourceParameters, arrayvd3{});
+};
+ PolygonSourceParameters 继承于  SourceParameters ，⽤于控制多边形源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定多边形源的顶点坐标（按照逆时针顺序传⼊）。
+C38 PrismSourceParameters
+struct PrismSourceParameters : public SourceParameters {
+    using array2vd3 = std::array<std::vector<std::array<double, 3>>, 2>;
+    DEFINE_SETTER(array2vd3, sizef_xyz, PrismSourceParameters, array2vd3{});
+};
+ PrismSourceParameters 继承于  SourceParameters ，⽤于控制棱柱源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定棱柱源的顶点坐标（按照逆时针顺序传⼊）。
+C39 CurveSourceParameters
+struct CurveSourceParameters : public SourceParameters {
+    using arrayvd3 = std::vector<std::array<double, 3>>;
+    DEFINE_SETTER(arrayvd3, sizef_xyz, CurveSourceParameters, arrayvd3{});
+};
+ CurveSourceParameters 继承于  SourceParameters ，⽤于控制曲线源的相关参数。
+具体参数有：
+成员说明
+ sizef_xyz : 指定曲线源离散后的点坐标集合。
+C40 BackGroundParameters
+struct BackGroundParameters : public APIPara {
+    DEFINE_SETTER(SurfaceMesh, sizef_backgrondmesh, BackGroundParameters, SurfaceMesh());
+    DEFINE_SETTER(Geometry, sizef_geo, BackGroundParameters, Geometry());
+    DEFINE_SETTER(double, sizef_hmax, BackGroundParameters, -1);
+    DEFINE_SETTER(double, sizef_hmin, BackGroundParameters, -1);
+    DEFINE_SETTER(double, sizef_theta, BackGroundParameters, 0.1);
+    DEFINE_SETTER(double, sizef_beta, BackGroundParameters, 1.2);
+    DEFINE_SETTER(double, sizef_proximity, BackGroundParameters, 2);
+    DEFINE_SETTER(int, SourceType, BackGroundParameters, Backgroundmesh);
+};
+ BackGroundParameters  是⽣成背景⽹格的相关参数类，对背景⽹格的⽣成和优化起指导作⽤，其具体核⼼组件有：
+成员说明
+ sizef_backgrondmesh : 输⼊的背景⽹格
+ sizef_geo : 输⼊的背景⽹格对应的⼏何 -  sizef_hmax ：背景⽹格单元的最⼤特征尺⼨（全局约束） -
+ sizef_hmin ：背景⽹格单元的最⼩特征尺⼨（局部加密下限） -  sizef_theta ：曲率⻆，影响背景⽹格⽣成过程
+中⻆度的划分 -  sizef_beta ：曲率因⼦，控制尺⼨场对⼏何曲率的响应强度 -  sizef_proximity ：临近因⼦，控
+制⽹格在邻近区域时的细化程度
+ SourceType : ⽹格源类型，默认是背景⽹格
+C41 BoundaryParameters
+struct GeneralsSourceParameters : public SourceParameters {
+    DEFINE_SETTER(SurfaceMesh, sizef_stl, GeneralsSourceParameters, SurfaceMesh());
+    DEFINE_SETTER(int, SourceType, GeneralsSourceParameters, Generals);
+};
+ GeneralsSourceParameters  是⽣成通⽤⼏何源的参数类，其核⼼成员有：
+ sizef_stl ：输⼊的背景⽹格
+ SourceType ：⽹格源类型，默认是通⽤⼏何源
+C42 CurveParameters
+struct CurveParameters : public APIPara {
+public:
+    enum SplineVariable {
+        Arclength = 0,         //弧长参数
+        x,                     //x坐标
+        y,                     //y坐标
+        z                      //z坐标
+    } ;
+    DEFINE_SETTER(bool, grid1d_reverse, CurveParameters, false);
+    DEFINE_SETTER(SplineVariable, grid1d_splinevariable, CurveParameters, SplineVariable::Arclength);
+};
+ CurveParameters 是⼀个继承⾃  APIPara 的结构体，⽤于定义 曲线参数化 的相关设置，控制曲线离散化时的参数变
+量和⽅向。
+ grid1d_reverse ：是否反转曲线⽅向 ，控制曲线的参数化⽅向
+ grid1d_splinevariable ：曲线参数化⽅式
+C43 CurveParametersDimension
+struct CurveParametersDimension : public APIPara {
+public:
+    DEFINE_SETTER(double, grid1d_deviation, CurveParametersDimension, 0);
+    DEFINE_SETTER(double, grid1d_angle, CurveParametersDimension, 0);
+    DEFINE_SETTER(double, grid1d_delta_s, CurveParametersDimension, 0);
+    DEFINE_SETTER(int, grid1d_dimension, CurveParametersDimension, 0);
+    DEFINE_SETTER(int, grid1d_max_dimension, CurveParametersDimension, 1024);
+    DEFINE_SETTER(bool, grid1d_use_database_curvature, CurveParametersDimension, false);
+};
+ CurveParametersDimension 是⼀个继承⾃  APIPara 的结构体，⽤于定义 曲线⽹格⽣成 的相关参数。
+ grid1d_deviation ：最⼤允许⼏何偏差
+ grid1d_angle ： 曲率⻆度阈值
+ grid1d_delta_s ： 初始⽹格步⻓ 
+ grid1d_dimension ：⽬标⽹格规模
+ grid1d_max_dimension ：最⼤⽹格规模
+ grid1d_use_database_curvature ： 是否使⽤数据库曲率 ，若为 true，则从⼏何数据库读取预计算的曲率数据
+C44 CurveParametersShape
+class CurveParametersShape : public CurveParameters {
+public:
+    DEFINE_SETTER2(double, grid1d_max_angle, 0, double, grid1d_max_deviation, 0, ShapePara, 
+CurveParametersShape);
+};
+ CurveParametersShape 是⼀个继承⾃  CurveParameters 的类，⽤于定义 曲线形状相关的⽹格⽣成参数。
+ grid1d_max_angle ：最⼤允许⻆度偏差
+ grid1d_max_deviation ：最⼤允许⼏何偏差
+C45 CurveParametersGeometric
+class CurveParametersGeometric : public CurveParameters {
+public:
+    DEFINE_SETTER(double, grid1d_begin_s, CurveParametersGeometric, 0);
+    DEFINE_SETTER(double, grid1d_end_s, CurveParametersGeometric, 0);
+    DEFINE_SETTER(int, grid1d_dimension, CurveParametersGeometric, 0);
+    DEFINE_SETTER(int, grid1d_max_dimension, CurveParametersGeometric, 1024);
+};
+ CurveParametersGeometric 是⼀个继承⾃  CurveParameters 的类，⽤于定义 曲线⼏何离散化 的相关参数，控制曲
+线的 参数范围 和 ⽹格规模。
+ grid1d_begin_s ： 起始参数值 ，定义曲线离散化的起始位置
+ grid1d_end_s ：结束参数值 ，定义曲线离散化的结束位置
+ grid1d_dimension ：⽬标⽹格规模
+ grid1d_max_dimension ： 最⼤⽹格规模
+C46 CurveParametersTanh
+class CurveParametersTanh : public CurveParameters {
+public:
+    DEFINE_SETTER(double, grid1d_begin_s, CurveParametersTanh, 0);
+    DEFINE_SETTER(double, grid1d_end_s, CurveParametersTanh, 0);
+    DEFINE_SETTER(int, grid1d_dimension, CurveParametersTanh, 0);
+};
+ CurveParametersTanh 是⼀个继承⾃  CurveParameters 的类，⽤于控制 基于Tanh函数的曲线⽹格⽣成参数 。
+ grid1d_begin_s ：起始参数值 ，定义Tanh函数映射的起始位置
+ grid1d_end_s ：结束参数值 ，定义Tanh函数映射的结束位置
+ grid1d_dimension ：⽬标⽹格规模
+C47 CurveParametersGrowth
+class CurveParametersGrowth : public CurveParameters {
+public:
+    struct GrowthPara { // 这三个参数不能同时设置，只能设置其中两个，第三个必须设置为负数
+        double grid1d_total_height;
+        double grid1d_growth_rate;
+        int grid1d_number_of_layer;
+    };
+    DEFINE_SETTER(GrowthPara, grid1d_begin, CurveParametersGrowth, GrowthPara());
+    DEFINE_SETTER(GrowthPara, grid1d_end, CurveParametersGrowth, GrowthPara());
+    DEFINE_SETTER(double, grid1d_middle_spacing, CurveParametersGrowth, 0.5);
+};
+ CurveParametersGrowth 是⼀个继承⾃  CurveParameters 的类，⽤于控制 曲线⽹格的渐变⽣⻓ ，适⽤于边界层⽹
+格、过渡区域⽹格等需要 ⾮均匀加密 的场景。
+ grid1d_total_height ：总⾼度 
+ grid1d_growth_rate ：增⻓率 
+ grid1d_number_of_layer ：层数
+ grid1d_begin ： 起始端⽣⻓参数 
+ grid1d_end ： 结束端⽣⻓参数
+ grid1d_middle_spacing ： 中间区域基准步⻓
+C48 IsotropicSurfaceParametersTri
+struct IsotropicSurfaceParametersTri : public APIPara {
+public:
+    DEFINE_SETTER(double, grid2d_mUserSpecifiedMaxEdgeLen, IsotropicSurfaceParametersTri, 0);
+    DEFINE_SETTER(double, grid2d_mUserSpecifiedMinEdgeLen, IsotropicSurfaceParametersTri, 0);
+    DEFINE_SETTER(double, grid2d_mMaxAngle, IsotropicSurfaceParametersTri, 0);
+    DEFINE_SETTER(double, grid2d_mMaxDeviation, IsotropicSurfaceParametersTri, 0);
+    DEFINE_SETTER(bool, grid2d_mSwapCellWithNoInteriorPoints, IsotropicSurfaceParametersTri, false);
+    DEFINE_SETTER(bool, grid2d_OutputInformation, IsotropicSurfaceParametersTri, false);
+    DEFINE_SETTER(std::string, grid2d_Savepath, IsotropicSurfaceParametersTri, "");
+    DEFINE_SETTER(double, grid2d_ExcessRate, IsotropicSurfaceParametersTri, 1.25);
+    DEFINE_SETTER(int, grid2d_iteration, IsotropicSurfaceParametersTri, 5);
+    DEFINE_SETTER(int, surfaceid, IsotropicSurfaceParametersTri, 0);
+};
+ IsotropicSurfaceParametersTri 是⼀个继承⾃  APIPara 的结构体，⽤于控制 各向同性三⻆形⽹格 的⽣成参数。
+ grid2d_mUserSpecifiedMaxEdgeLen ： 最⼤边⻓度
+ grid2d_mUserSpecifiedMinEdgeLen ：最⼩边⻓度
+ grid2d_mMaxAngle ：最⼤⻆度阈值 
+ grid2d_mMaxDeviation ：最⼤⼏何偏差
+ grid2d_mSwapCellWithNoInteriorPoints ：是否交换⽆内部点的单元 
+ grid2d_OutputInformation ： 是否输出⽹格信息 
+ grid2d_Savepath ： ⽹格保存路径 
+ grid2d_ExcessRate ：超额率 ，允许⽹格尺⼨略微超过理论值的⽐率
+ grid2d_iteration ： 迭代次数
+ surfaceid ：⾯ID 
+C49 AnisotropicSurfaceParametersTri
+struct AnisotropicSurfaceParametersTri : public APIPara {
+public:
+    DEFINE_SETTER(int, grid2d_MaxLayer, AnisotropicSurfaceParametersTri, 0);
+    DEFINE_SETTER(double, grid2d_growth_ratio, AnisotropicSurfaceParametersTri, 1.2);
+    DEFINE_SETTER(bool, grid2d_Topology_priority, AnisotropicSurfaceParametersTri, true);
+    DEFINE_SETTER(double, grid2d_Energy_threshold, AnisotropicSurfaceParametersTri, 1e-4);
+    DEFINE_SETTER(double, grid2d_Angle_threshold, AnisotropicSurfaceParametersTri, 5.0);
+    DEFINE_SETTER(double, grid2d_ExcessRate, AnisotropicSurfaceParametersTri, 1.25);
+    DEFINE_SETTER(bool, grid2d_OutputInformation, AnisotropicSurfaceParametersTri, false);
+    DEFINE_SETTER(std::string, grid2d_Savepath, AnisotropicSurfaceParametersTri, "");
+};
+ AnisotropicSurfaceParametersTri 是⼀个继承⾃  APIPara 的结构体，⽤于控制 各向异性三⻆形⽹格 的⽣成参数。
+ grid2d_MaxLayer ：最⼤层数
+ grid2d_growth_ratio ：增⻓率 ，控制相邻层之间的尺⼨变化⽐例
+ grid2d_Topology_priority ：拓扑优先 ，若为 true，则优先保持⼏何拓扑结构
+ grid2d_Energy_threshold ： 能量阈值 ，定义⽹格优化过程中能量收敛的容差
+ grid2d_Angle_threshold ： ⻆度阈值 
+ grid2d_ExcessRate ：超额率 ，允许⽹格尺⼨略微超过理论值的⽐率
+ grid2d_OutputInformation ： 是否输出⽹格信息
+ grid2d_Savepath ： ⽹格保存路径 
+C50 DtSingleSurfaceParameters
+struct DtSingleSurfaceParameters : public APIPara {
+public:
+    DEFINE_SETTER(double, grid2d_mMaxAngle, DtSingleSurfaceParameters, 0);
+    DEFINE_SETTER(double, grid2d_mMaxDeviation, DtSingleSurfaceParameters, 0);
+    DEFINE_SETTER(int, grid2d_iteration, DtSingleSurfaceParameters, 5);
+    DEFINE_SETTER(bool, Imprint, DtSingleSurfaceParameters, true);           
+    DEFINE_SETTER(int, infolevel, DtSingleSurfaceParameters, 1);            
+    DEFINE_SETTER(double, sizealpha, DtSingleSurfaceParameters, 0.7);       
+    DEFINE_SETTER(std::vector<int>, layer, DtSingleSurfaceParameters, {});  
+};
+ DtSingleSurfaceParameters 是⼀个继承⾃  APIPara 的结构体，⽤于控制 单⼀⾯⽹格 的⽣成参数。
+ grid2d_mMaxAngle ： 最⼤⻆度阈值
+ grid2d_mMaxDeviation ： 最⼤⼏何偏差
+ grid2d_iteration ：迭代次数 
+ Imprint ： 是否压印
+ infolevel ： 信息输出级别
+ sizealpha ： 尺⼨松弛因⼦ ，全局调整⽹格密度
+ layer ： 分层控制 ，指定⽹格在不同区域的层数或优先级
+C51 TriangleDealunay
+class TriangleDealunay : public APIPara {
+    DEFINE_SETTER(bool, debug, TriangleDealunay, true);             // 是否细化
+    DEFINE_SETTER(bool, refine, TriangleDealunay, true);            // 是否细化
+    DEFINE_SETTER(bool, Imprint, TriangleDealunay, true);           // 是否压印
+    DEFINE_SETTER(int, infolevel, TriangleDealunay, 1);             // 是否细化
+    DEFINE_SETTER(double, sizealpha, TriangleDealunay, 0.7);        // 网格过渡尺寸，默认1，越小越密
+    DEFINE_SETTER(std::vector<int>, layer, TriangleDealunay, {});   // dig by layer
+    DEFINE_SETTER(std::vector<double>, hole, TriangleDealunay, {}); // dig hole by coords input:x,y,x,y,x,y
+    DEFINE_SETTER(std::vector<int>, keep, TriangleDealunay, {});    // 原始的三角形的form，用于特别的保留输入
+};
+ TriangleDealunay 是⼀个继承⾃  APIPara 的类，⽤于控制 Delaunay三⻆剖分 的⽣成过程。
+ debug ： 调试模式
+ refine ： 是否细化
+ Imprint ：是否压印
+ infolevel ： 信息输出级别
+ sizealpha ：尺⼨松弛因⼦ ，全局调整⽹格密度
+ layer ： 分层控制 ，指定⽹格在不同区域的层数或优先级
+ hole ： 孔洞定义 
+ keep ： 保留操作 ，指定需保留的原始三⻆形
+C52 TMeshSurfParameter
+class TMeshSurfParameter : public APIPara {
+public:
+    DEFINE_SETTER(int, tmesh_max_pass, TMeshSurfParameter, 30);
+    DEFINE_SETTER(double, tmesh_eps, TMeshSurfParameter, 1e-3);
+    DEFINE_SETTER(double, tmesh_round, TMeshSurfParameter, true);
+    DEFINE_SETTER(double, tmesh_max_energy, TMeshSurfParameter, 50);
+    DEFINE_SETTER(double, tmesh_avg_energy, TMeshSurfParameter, 50); 
+    DEFINE_SETTER(int, tmesh_level, TMeshSurfParameter, 1);
+    DEFINE_SETTER(int, tmesh_dt_debug, TMeshSurfParameter, 1);
+public:
+    VolumeMesh vol_out; // coord（坐标）, regions(体ID),  tetra（四面体的拓扑）, tris (三角形拓扑)
+};
+ TMeshSurfParameter 是⼀个继承⾃  APIPara 的类，⽤于控制 曲⾯⽹格⽣成 的参数，适⽤于 ⾼质量三⻆⽹格的优化与
+⽣成 。
+ tmesh_max_pass ：最⼤迭代次数
+ tmesh_eps ：收敛容差 
+ tmesh_round ：是否圆整⼏何
+ tmesh_max_energy ： 最⼤允许能量
+ tmesh_avg_energy ： 平均能量⽬标 
+ tmesh_level ： ⽹格细化级别 
+ tmesh_dt_debug ： 调试级别 
+ vol_out ：输出的体⽹格
+C53 TMeshSurfRemeshParameter
+class TMeshSurfRemeshParameter : public APIPara {
+public:
+    DEFINE_SETTER(double, tremesh_eps, TMeshSurfRemeshParameter, 1e-3)
+    DEFINE_SETTER(double, tremesh_hmax, TMeshSurfRemeshParameter, 0.1)
+    DEFINE_SETTER(double, tremesh_hmin, TMeshSurfRemeshParameter, 0.001)
+    DEFINE_SETTER(double, tremesh_hbeta, TMeshSurfRemeshParameter, 1.2)
+    DEFINE_SETTER(double, tremesh_envelope_dis, TMeshSurfRemeshParameter, -1)
+    DEFINE_SETTER(double, tremesh_feature_angle_, TMeshSurfRemeshParameter, -1)
+    DEFINE_SETTER(int, tremesh_max_pass, TMeshSurfRemeshParameter, 5)
+    DEFINE_SETTER(int, tremesh_split_num, TMeshSurfRemeshParameter, 1)
+    DEFINE_SETTER(int, tremesh_collapse_num, TMeshSurfRemeshParameter, 1)
+    DEFINE_SETTER(int, tremesh_swap_num, TMeshSurfRemeshParameter, 1)
+    DEFINE_SETTER(int, tremesh_smooth_num, TMeshSurfRemeshParameter, 1)
+    DEFINE_SETTER(int, tremesh_log_level, TMeshSurfRemeshParameter, 1)
+    DEFINE_SETTER(bool, tremesh_b_extern_projection, TMeshSurfRemeshParameter, false)
+    DEFINE_SETTER(bool, tremesh_b_extern_sizefield, TMeshSurfRemeshParameter, false)
+public:
+    std::function<void(const double&, const double&, const double&, double&, double&, double&)> 
+projection_fun = nullptr;
+    std::function<double(const double&, const double&, const double&)> size_function = nullptr;
+    std::vector<std::vector<int>> conformal_edge; 
+    std::vector<std::vector<int>> constrained_edge; 
+}
+ TMeshSurfRemeshParameter 是⼀个继承⾃  APIPara 的结构体，⽤于控制 曲⾯⽹格重划分 的过程 。
+ tremesh_eps ： 收敛容差 
+ tremesh_hmax ： 最⼤⽹格尺⼨ 
+ tremesh_hmin ：最⼩⽹格尺⼨ 
+ tremesh_hbeta ：尺⼨梯度因⼦ ，控制相邻单元尺⼨的变化率
+ tremesh_envelope_dis ： 包络距离约束 ，保护⼏何特征的容差 
+ tremesh_feature_angle_ ： 特征⻆阈值 ，⾃动检测锐边
+ tremesh_max_pass ： 最⼤迭代次数
+ tremesh_split_num ： 边分裂次数 
+ tremesh_collapse_num ： 边折叠次数 
+ tremesh_swap_num ：边交换次数
+ tremesh_smooth_num ： 光滑次数 
+ tremesh_log_level ： 信息输出级别
+ tremesh_b_extern_projection ：是否使⽤外部投影函数
+ tremesh_b_extern_sizefield ： 是否使⽤外部尺⼨场
+ projection_fun ：投影函数
+ size_function ：尺⼨场
+ conformal_edge ：软约束边
+ constrained_edge ：硬约束边
+C54 BoundaryCondition
+enum TiGER::BoundaryCondition;
+enum BoundaryCondition {
+    Null = 0,
+    UserDefined = 1,
+    AxisymmetricWedge = 2,
+    DegenerateLine = 3,
+    DegeneratePoint = 4,
+    Dirichlet = 5,
+    Extrapolate = 6,
+    Farfield = 7,
+    General = 8,
+    Inflow = 9,
+    InflowSubsonic = 10,
+    InflowSupersonic = 11,
+    Neumann = 12,
+    Outflow = 13,
+    OutflowSubsonic = 14,
+    OutflowSupersonic = 15,
+    SymmetryPlane = 16,
+    SymmetryPolar = 17,
+    TunnelInflow = 18,
+    TunnelOutflow = 19,
+    Wall = 20,
+    WallInviscid = 21,
+    WallViscous = 22,
+    WallViscousHeatFlux = 23,
+    WallViscousIsothermal = 24,
+    FamilySpecified = 25,
+    Symmetry = 26,
+    AdjacentGrid = 27,
+    MatchNoPush = 28,
+    Inlet = 29,
+    Outlet = 30,
+    PeriodicSymmetry = 31,
+    Match = 32,
+};
+ BoundaryCondition ：表⽰枚举的不同边界条件类型
+C55 BoundaryConditionMap
+class TiGER::BoundaryConditionMap;
+class BoundaryConditionMap {
+public:
+    // 使用 std::map 存储实体ID与对应的边界条件和字符串的映射
+    std::map<int, std::pair<BoundaryCondition, std::string>> entity_to_boundary;
+    std::array<double, 12> per_face; /*周期性面控制矩阵,前9位为旋转矩阵 m00，m01，m02 ....
+              ，后三位为位移向量xyz**/
+    // Constructor
+    BoundaryConditionMap() = default;
+    // Add a entity ID and its boundary condition along with the string
+    void add_entity_to_boundary(int entity_id, BoundaryCondition bc, const std::string &name = "")
+    {
+        // Add the entity to the entity-to-boundary map
+        entity_to_boundary[entity_id] = {bc, name};
+    }
+    void add_per_face(size_t index, double value)
+    {
+        if (index < per_face.size()) {
+            per_face[index] = value;
+        } else {
+            throw std::out_of_range("Index out of range for per_face array.");
+        }
+    }
+    // Iterator for iterating over entity IDs and BoundaryConditions
+    typedef std::map<int, std::pair<BoundaryCondition, std::string>>::const_iterator Iterator;
+    // Return an iterator to the first element
+    Iterator begin() { return Iterator(entity_to_boundary.begin()); }
+    // Return an iterator to the end (one past the last element)
+    Iterator end() { return Iterator(entity_to_boundary.end()); }
+    Iterator begin() const { return Iterator(entity_to_boundary.begin()); }
+    // Return an iterator to the end (one past the last element)
+    Iterator end() const { return Iterator(entity_to_boundary.end()); }
+    const std::size_t &size() const { return entity_to_boundary.size(); }
+    // 重载operator[]来支持通过entity_id获取BoundaryCondition
+    BoundaryCondition &operator[](int entity_id)
+    {
+        // 如果entity_id不存在，会插入一个默认值
+        return entity_to_boundary[entity_id].first; // 返回对应entity_id的BoundaryCondition
+    }
+    const BoundaryCondition &operator[](int entity_id) const
+    {
+        // 返回const版本，防止修改
+        return entity_to_boundary.at(entity_id).first;
+    }
+    // Overload operator[] to return vector<int> based on a string (name)
+    std::vector<int> operator[](const std::string &name)
+    {
+        std::vector<int> entity_ids;
+        for (const auto &i : entity_to_boundary) {
+            if (i.second.second == name) {
+                entity_ids.push_back(i.first);
+            }
+        }
+        return entity_ids;
+    }
+    // Overload operator[] to return vector<int> based on a string (name)
+    const std::vector<int> operator[](const std::string &name) const
+    {
+        std::vector<int> entity_ids;
+        for (const auto &i : entity_to_boundary) {
+            if (i.second.second == name) {
+                entity_ids.push_back(i.first);
+            }
+        }
+        return entity_ids;
+    }
+    // Overload operator[] to return vector<int> based on BoundaryCondition
+    std::vector<int> operator[](BoundaryCondition bc)
+    {
+        std::vector<int> entity_ids;
+        for (const auto &i : entity_to_boundary) {
+            if (i.second.first == bc) {
+                entity_ids.push_back(i.first);
+            }
+        }
+        return entity_ids;
+    }
+    const std::vector<int> operator[](BoundaryCondition bc) const
+    {
+        std::vector<int> entity_ids;
+        for (const auto &i : entity_to_boundary) {
+            if (i.second.first == bc) {
+                entity_ids.push_back(i.first);
+            }
+        }
+        return entity_ids;
+    }
+protected:
+    Iterator iter;
+};
+ BoundaryConditionMap  作为边界条件映射容器类，⽤于管理实体ID与边界条件的映射关系
+该类提供以下核⼼功能：
+1. 存储实体ID到边界条件及名称的双重映射
+2. 维护周期性边界条件的变换矩阵（3x3旋转矩阵 + 3维位移向量）
+3. ⽀持多种⽅式的边界条件查询：
+通过实体ID直接访问
+通过边界条件类型批量获取
+通过名称字符串批量获取
+4. 提供标准容器接⼝（迭代器、size等）
+C56 SurfaceBoundaryCondition
+struct TiGER::SurfaceBoundaryCondition;
+struct SurfaceBoundaryCondition {
+    BoundaryCondition bctype;
+    double delta; // 边界的附加浮点属性
+};
+ SurfaceBoundaryCondition 是具有附加属性的边界条件结构
+C57 LineMesh
+struct TiGER::LineMesh;
+struct LineMesh {
+    // Attributes
+    std::vector<arrayd3> coord;               // 点坐标数组
+    std::vector<double> para_coord;           // 参数化点坐标数组
+    std::vector<std::array<int, 2>> segments; // 线段信息
+    std::vector<int> regions;                 // 区域或面部ID信息的数组
+    std::vector<arrayd3> point_normal;        // 点法线数组
+    // Boundary condition
+    SurfaceBoundaryCondition boundary_condition;
+};
+ LineMesh 表⽰⼀个三维线⽹格数据结构，具有连续的点位置。
+C58 SurfaceMesh
+struct TiGER::SurfaceMesh;
+struct SurfaceMesh {
+    // Attributes
+    std::vector<arrayd3> coords;           // Array of point coordinates (mandatory)
+    std::vector<std::array<double, 2>> uv; // Array of UV coordinates
+    std::vector<std::array<int, 2>> edges; // Array of edges
+    std::vector<std::array<int, 3>> tris;  // Array of triangular faces
+    std::vector<std::array<int, 4>> quads; // Array of quadrilateral faces
+    std::vector<int> regions;              // Array of face ID information
+    std::vector<int> uv_regions;           // Array of UV region information
+    // Deprecated attributes, with recommended replacements
+    [[deprecated("Use attribute_point_normal instead.")]]
+    std::vector<arrayd3> point_normal;          // Array of point normals (deprecated)
+    [[deprecated("Use attribute_cell_normal instead.")]]
+    std::vector<arrayd3> facet_normal;          // Array of face normals (deprecated)
+    [[deprecated("Use attribute_cell_id instead.")]]
+    std::vector<int> attribute_int;             // Array of integer attributes (deprecated)
+    [[deprecated("Use attribute_point_size instead.")]]
+    std::vector<double> point_attribute_double; // Array of floating-point attributes (deprecated)
+    // Recommended new attributes
+    DEFINE_VECTOR_ATTRIBUTE(int, cell_int, Array of cell Integer attribute)
+    DEFINE_VECTOR_ATTRIBUTE(double, point_double, Array of point Double attribute)
+    DEFINE_VECTOR_ATTRIBUTE(double, cell_double, Array of cell Double attribute)
+    DEFINE_VECTOR_ATTRIBUTE(arrayd3, point_normal, Array of point normals)
+    DEFINE_VECTOR_ATTRIBUTE(arrayd3, cell_normal, Array of face normals)
+    DEFINE_VECTOR_ATTRIBUTE(int, point_int, Array of point Integer attribute)
+    DEFINE_VECTOR_ATTRIBUTE(int, cell_field_tags, Array of cell field tag)
+    DEFINE_VECTOR_ATTRIBUTE(arrayd3, point_field_upper_vector, Array of point field upper_vector)
+    Tiger_API SurfaceMesh &operator=(const SurfaceMesh &mesh);
+    Tiger_API SurfaceMesh operator+(const SurfaceMesh &mesh) const;
+    Tiger_API SurfaceMesh &operator+=(const SurfaceMesh &mesh);
+    // Boundary conditions and topology
+    BoundaryConditionMap bc;                            // Boundary condition mapping
+    std::vector<std::vector<int>> parent_face;          // Face inheritance information
+    std::vector<int> segment_id;                        // Segment IDs for edges
+    std::vector<std::unordered_set<int>> v_conn_tris;   // Vertex-to-triangle connectivity
+    std::vector<std::unordered_set<int>> v_conn_points; // Vertex-to-vertex connectivity
+};
+ SurfaceMesh 表⽰⼀个三维表⾯⽹格数据结构
+C59 VolumeMesh
+struct TiGER::VolumeMesh;
+struct VolumeMesh : public SurfaceMesh {
+    // Elements
+    std::vector<std::array<int, 4>> tetras;   // Array of tetrahedral elements
+    std::vector<std::array<int, 6>> prisms;   // Array of prismatic elements
+    std::vector<std::array<int, 5>> pyramids; // Array of pyramidal elements
+    std::vector<std::array<int, 8>> hexs;     // Array of hexahedral elements
+    std::vector<std::vector<int>> polygons;   // Array of other polygonal elements
+    Tiger_API VolumeMesh &operator=(const VolumeMesh &mesh);
+    Tiger_API VolumeMesh operator+(const VolumeMesh &mesh) const;
+    Tiger_API VolumeMesh &operator+=(const VolumeMesh &mesh);
+};
+ VolumeMesh 表⽰⼀个三维体积⽹格数据结构
+C60 ParallelVolumeMesh
+struct TiGER::ParallelVolumeMesh;
+struct ParallelVolumeMesh : public VolumeMesh {
+    std::vector<long long> local_to_global; // Array mapping local indices to global indices
+};
+ ParallelVolumeMesh 表⽰⼀个并⾏的3D体积⽹格数据结构。
+C61 BoundaryLayerParameters
+struct BoundaryLayerParameters : public APIPara {
+    DEFINE_SETTER(bool, vgrid_multiple_normal, BoundaryLayerParameters,false);  
+    DEFINE_SETTER(double, vgrid_step_length, BoundaryLayerParameters,0.01);
+    DEFINE_SETTER(std::vector<double>, vgrid_step_length_vec, BoundaryLayerParameters, {});
+    DEFINE_SETTER(int, vgrid_max_layer_diff, BoundaryLayerParameters, 6);
+    DEFINE_SETTER(double, vgrid_ratio, BoundaryLayerParameters,1.2);
+    DEFINE_SETTER(double, vgrid_aniso_iso_blend, BoundaryLayerParameters,1.0);
+    DEFINE_SETTER(double, vgrid_max_skewnwass, BoundaryLayerParameters, 0.99999);
+    DEFINE_SETTER(double, vgrid_isotropic_height, BoundaryLayerParameters,1.0);
+    DEFINE_SETTER(double, vgrid_delay_skew_criteria, BoundaryLayerParameters,1.0);
+    DEFINE_SETTER(double, vgrid_max_angle, BoundaryLayerParameters,180);
+    DEFINE_SETTER(double, vgrid_equi_volume, BoundaryLayerParameters,1);
+    DEFINE_SETTER(double, vgrid_equi_angle, BoundaryLayerParameters,1);
+    DEFINE_SETTER(double, vgrid_centroid, BoundaryLayerParameters,1);  
+    DEFINE_SETTER(int, vgrid_number_of_layer, BoundaryLayerParameters,40);
+    DEFINE_SETTER(std::vector<int>, vgrid_number_of_layer_vec, BoundaryLayerParameters, {});
+    DEFINE_SETTER(int, vgrid_isotropic_layer, BoundaryLayerParameters,0);
+    DEFINE_SETTER(int, vgrid_collision_buffer, BoundaryLayerParameters,1.0);
+    DEFINE_SETTER(int, vgrid_smooth_times, BoundaryLayerParameters,20);
+    DEFINE_SETTER(bool, vgrid_output_io, BoundaryLayerParameters,false);
+};
+ BoundaryLayerParameters 是⼀个继承⾃  APIPara 的结构体，⽤于控制 边界层⽹格 的⽣成参数。
+ vgrid_multiple_normal ：是否使⽤多法向
+ vgrid_step_length ：初始层步⻓ 
+ vgrid_step_length_vec ：逐层步⻓列表
+ vgrid_max_layer_diff ：最⼤层数差 
+ vgrid_ratio ： 增⻓率 ，控制相邻层之间的⾼度增⻓⽐例
+ vgrid_aniso_iso_blend ： 各向异性混合因⼦ 
+ vgrid_max_skewnwass ： 最⼤扭曲度 
+ vgrid_isotropic_height ： 各向同性层⾼度
+ vgrid_delay_skew_criteria ：延迟扭曲检查 ，控制何时开始检查单元质量
+ vgrid_max_angle ： 最⼤法向夹⻆ 
+ vgrid_equi_volume ：体积权重 
+ vgrid_equi_angle ：⻆度权重
+ vgrid_centroid ： 质⼼权重
+ vgrid_number_of_layer ：边界层的总层数
+ vgrid_number_of_layer_vec ： 逐区域层数列表 ，指定不同区域的层数
+ vgrid_isotropic_layer ： 各向同性层层数 
+ vgrid_collision_buffer ：碰撞缓冲系数 ，避免层间交叉
+ vgrid_smooth_times ：光滑迭代次数
+ vgrid_output_io ： 是否输出调试信息
+C62 ExtrudeParameters
+class ExtrudeParameters : public APIPara {
+public:     
+    struct GeometricProgressionPara
+    {
+        double initial_delta_s;
+        double growth_rate;
+        double minimum_delta_s;
+        double maximum_delta_s;
+    };
+    struct StopCondition
+    {
+        int flag;
+        enum stopConditionType
+        {
+            PositiveSkew = 0x001,
+            NegativeSkew = 0x002,
+            Zero = 0x004,
+            Negative = 0x008,
+            TotalHeight = 0x010,
+            Skewness = 0x020,
+            AspectRatio = 0x04
+        };
+        double stop_height;
+        double stop_skewness;
+        double stop_aspect_ratio;
+    };
+public:
+    DEFINE_SETTER(short, num_layer, ExtrudeParameters,1);
+    DEFINE_SETTER(GeometricProgressionPara, geo_progre_para, ExtrudeParameters,GeometricProgressionPara());
+    DEFINE_SETTER(bool, flip, ExtrudeParameters,false);
+    DEFINE_SETTER(StopCondition, stop_condition, ExtrudeParameters,StopCondition());
+};
+ ExtrudeParameters 是⼀个继承⾃  APIPara 的类，⽤于控制 ⼏何拉伸 操作的参数。
+ initial_delta_s ：初始层⾼度
+ growth_rate ： 增⻓率 ，相邻层之间的⾼度变化⽐例
+ minimum_delta_s ： 最⼩层⾼度
+ maximum_delta_s ：最⼤层⾼度
+ flag ： 条件标志位 
+ stop_height ： 总⾼度限制
+ stop_skewness ： 扭曲度限制 
+ stop_aspect_ratio ： ⻓宽⽐限制 
+ num_layer ： 拉伸层数 
+ geo_progre_para ：⼏何级数参数 
+ flip ： 是否翻转法向 
+ stop_condition ： 终⽌条件
+C63 TetrahedraParameters
+class TetrahedraParameters : public APIPara {
+    DEFINE_SETTER(int, infolevel, TetrahedraParameters, 1);
+    DEFINE_SETTER(int, debug, TetrahedraParameters, 0);
+    DEFINE_SETTER(int, constrain, TetrahedraParameters, 1);
+    DEFINE_SETTER(int, refine, TetrahedraParameters, 1);
+    DEFINE_SETTER(int, optlevel, TetrahedraParameters, 3);
+    DEFINE_SETTER(int, optloop, TetrahedraParameters, 3);
+    DEFINE_SETTER(int, nthread, TetrahedraParameters, -1);
+    DEFINE_SETTER(int, getmeshedg, TetrahedraParameters, 0);
+    DEFINE_SETTER(double, size, TetrahedraParameters, 1);
+    DEFINE_SETTER(double, decay, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, minEdge, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, maxEdge, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, minSize, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, maxSize, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, backgroundSpace, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, growsize, TetrahedraParameters, -1);
+    DEFINE_SETTER(double, optangle, TetrahedraParameters, 15);
+    DEFINE_SETTER(double, optratio, TetrahedraParameters, 0.2);
+    DEFINE_SETTER(double, aptangle, TetrahedraParameters, 179);
+    DEFINE_SETTER(int, ignoreIntersect, TetrahedraParameters, 0);
+    DEFINE_SETTER(std::vector<int>, layer, TetrahedraParameters, {});
+    DEFINE_SETTER(std::vector<double>, hole, TetrahedraParameters, {});
+    DEFINE_SETTER(std::vector<int>, hole_bnd_vec, TetrahedraParameters, {});
+    DEFINE_SETTER(std::vector<std::vector<int>>, bnd_bodyid_vec, TetrahedraParameters, {});
+};
+ TetrahedraParameters 是⼀个继承⾃  APIPara 的类，⽤于控制 四⾯体⽹格 的⽣成与优化参数。
+ infolevel ：信息输出级别 
+ debug ： 调试模式
+ constrain ： 是否约束表⾯
+ refine ： 是否加密⽹格
+ optlevel ： 优化级别 
+ optloop ： 优化循环次数
+ nthread ： 线程数 
+ getmeshedg ： 是否返回边信息
+ size ：全局尺⼨因⼦ 
+ decay ： 尺⼨衰减率 
+ minEdge ： 最⼩边⻓度
+ maxEdge ： 最⼤边⻓度 
+ minSize ：最⼩单元尺⼨
+ maxSize ：最⼤单元尺⼨
+ backgroundSpace ：背景⽹格尺⼨ 
+ growsize ： 尺⼨增⻓率
+ optangle ：优化⻆度阈值
+ optratio ： 优化⽐例阈值 
+ aptangle ： 最⼤允许⻆度
+ ignoreIntersect ：是否忽略相交
+ layer ： 分层标记
+ hole ：孔洞坐标 
+ hole_bnd_vec ：孔洞边界标记
+ bnd_bodyid_vec ： 边界-体关联 
+返回⽬录

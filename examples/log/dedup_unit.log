@@ -1,0 +1,10 @@
+[endpoint dedup unit] ok | 2 loop(s) | 8 endpoint-pair(s) merged | eps=0.01
+eps=0.01  merges=8  loops=2
+  merge: lm0[front] (0, 0, 0)  <-->  lm3[back]  (0, 0, 0)  dist=0
+  merge: lm0[back]  (4, 0, 0)  <-->  lm1[front] (4, 0, 0)  dist=1e-09
+  merge: lm1[back]  (4, 4, 0)  <-->  lm2[front] (4, 4, 0)  dist=1e-09
+  merge: lm2[back]  (0, 4, 0)  <-->  lm3[front] (1e-09, 4, 0)  dist=1e-09
+  merge: lm4[front] (1, 1, 0)  <-->  lm7[back]  (1, 1, 0)  dist=0
+  merge: lm4[back]  (2, 1, 0)  <-->  lm5[front] (2, 1, 0)  dist=1e-09
+  merge: lm5[back]  (2, 2, 0)  <-->  lm6[front] (2, 2, 0)  dist=1e-09
+  merge: lm6[back]  (1, 2, 0)  <-->  lm7[front] (1, 2, 0)  dist=1e-09

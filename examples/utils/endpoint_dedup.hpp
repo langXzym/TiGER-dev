@@ -83,12 +83,24 @@ struct UnionFind {
  *   canonical_id[2*i]   = boundaries[i].coord.front() 的规范点 ID
  *   canonical_id[2*i+1] = boundaries[i].coord.back()  的规范点 ID
  */
+/// 一次端点合并的详细记录
+struct MergeRecord {
+    int    lm_a;       ///< 端点 A 所在的 LineMesh 下标
+    bool   is_front_a; ///< true = coord.front()，false = coord.back()
+    int    lm_b;       ///< 端点 B 所在的 LineMesh 下标
+    bool   is_front_b;
+    std::array<double, 3> coord_a; ///< 原始坐标 A
+    std::array<double, 3> coord_b; ///< 原始坐标 B
+    double dist;                   ///< 两点距离
+};
+
 struct DedupeResult {
     std::vector<int>                       canonical_id;     ///< 每个端点对应的规范点 ID
     std::vector<std::array<double, 3>>     canonical_coords; ///< 规范点坐标（去重后唯一）
     double                                 merge_tol_used = 0.0; ///< 实际使用的合并阈值
     int                                    num_merges     = 0;   ///< 发生合并的配对数
     int                                    num_endpoints  = 0;   ///< 合并前端点总数 (= 2N)
+    std::vector<MergeRecord>               merge_log;        ///< 每次实际合并的详情
 };
 
 // ================================================================
@@ -171,6 +183,15 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
                 if (!uf.same(i, j)) {
                     uf.unite(i, j);
                     ++result.num_merges;
+                    MergeRecord rec;
+                    rec.lm_a       = i / 2;
+                    rec.is_front_a = (i % 2 == 0);
+                    rec.lm_b       = j / 2;
+                    rec.is_front_b = (j % 2 == 0);
+                    rec.coord_a    = endpoints[i];
+                    rec.coord_b    = endpoints[j];
+                    rec.dist       = dist;
+                    result.merge_log.push_back(rec);
                 }
             }
         }
