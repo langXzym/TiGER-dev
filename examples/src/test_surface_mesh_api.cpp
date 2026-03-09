@@ -218,7 +218,7 @@ static bool generate_surface_mesh_api(
             }
             // detect_loops 已就地修改 sf_boundary[i] 的端点坐标（写回规范值），无需额外赋值
 
-            if (!surface_mesh_utils::check_boundary_self_intersection(sf_boundary[i])) {
+            if (!surface_mesh_utils::check_boundary_self_intersection(Geo.surfaces_[i], sf_boundary[i])) {
                 std::cerr << "[API] Face " << i
                           << " boundary self-intersection check FAILED"
                           << " -- preprocessing failed.\n";
@@ -286,46 +286,6 @@ static bool generate_surface_mesh_api(
                 } else {
                     std::cout << "[API]   Face " << i
                               << " DT+Remesh: meshing failed.\n";
-                }
-            }
-
-            // --------- 算法 3: STL + Remesh ---------
-            if (!face_ok) {
-                TiGER::SurfaceMesh stl_out;
-                if (0) {
-                    if (surface_mesh_utils::check_face_self_intersection(stl_out)) {
-                        mesh = stl_out;
-                        face_ok = true;
-                        std::cout << "[API]   Face " << i
-                                  << " OK via STL+Remesh (tris=" << mesh.tris.size() << ").\n";
-                    } else {
-                        std::cout << "[API]   Face " << i
-                                  << " STL+Remesh: intersection check failed.\n";
-                    }
-                } else {
-                    std::cout << "[API]   Face " << i
-                              << " STL+Remesh: meshing failed.\n";
-                }
-            }
-
-            // --------- 算法 4: Hole Filling + Remesh ---------
-            if (!face_ok) {
-                TiGER::SurfaceMesh hf_out;
-                if (surface_mesh_utils::try_hole_filling_remesh(
-                        surface, bnd, scaled_fn, hf_out)) {
-                    if (surface_mesh_utils::check_face_self_intersection(hf_out)) {
-                        mesh = hf_out;
-                        face_ok = true;
-                        std::cout << "[API]   Face " << i
-                                  << " OK via HoleFilling+Remesh (tris="
-                                  << mesh.tris.size() << ").\n";
-                    } else {
-                        std::cout << "[API]   Face " << i
-                                  << " HoleFilling+Remesh: intersection check failed.\n";
-                    }
-                } else {
-                    std::cout << "[API]   Face " << i
-                              << " HoleFilling+Remesh: meshing failed.\n";
                 }
             }
 

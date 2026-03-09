@@ -8,9 +8,11 @@
  * 所有实现目前为框架骨架（stub），具体逻辑待后续完善（标有 TODO）。
  */
 
-#include "geometry_intersection_utils.hpp"
 #include "tiger.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <unordered_map>
@@ -52,27 +54,99 @@ inline bool check_face_self_intersection(const TiGER::SurfaceMesh& mesh)
 }
 
 /**
- * @brief 边界线自相交检测：检测单个曲面绕环后的边界线网格是否存在自相交
+ * @brief 边界线自相交检测：将边界线段投影到曲面 UV 参数平面，用 2D 叉积检测是否存在自相交
  *
+ * @param surface    几何曲面对象（用于 3D→UV 投影）
  * @param boundaries 单个曲面的边界线网格列表
- * @param tol        线段判交容差
+ * @param proj_eps   投影迭代容差
+ * @param tol        2D 线段判交容差
  * @return true = 合法（无自相交），false = 存在线段交叉或重叠
  */
-inline bool check_boundary_self_intersection(const std::vector<TiGER::LineMesh>& boundaries,
-                                             const double tol = 1e-8)
+inline bool check_boundary_self_intersection(
+    const std::shared_ptr<TiGER::GeometrySurface>& surface,
+    const std::vector<TiGER::LineMesh>&             boundaries,
+    const double                                    proj_eps = 1e-6,
+    const double                                    tol      = 1e-8)
 {
-    if (boundaries.empty()) return false;
+    if (!surface || !surface->projectFunction) return true;
+    if (boundaries.empty()) return true;
 
-    const std::vector<geometry_intersection_utils::SegmentRef> segments =
-        geometry_intersection_utils::collect_segments(boundaries);
-    if (segments.empty()) return false;
+    using UV = std::array<double, 2>;
+    struct UVSeg { UV uv0; UV uv1; };
+
+    // 获取 UV 域中心作为投影初值 hint
+    UV hint_center = {0.0, 0.0};
+    if (surface->getUVScaleFunction) {
+        const auto scale = surface->getUVScaleFunction(); // {umin, umax, vmin, vmax}
+        hint_center = {(scale[0] + scale[1]) * 0.5, (scale[2] + scale[3]) * 0.5};
+    }
+
+    // 收集所有线段并投影到 UV 平面
+    std::vector<UVSeg> segments;
+    for (const auto& lm : boundaries) {
+        if (lm.coord.size() < 2) continue;
+        auto project = [&](const std::array<double, 3>& xyz) -> UV {
+            UV uv;
+            surface->projectFunction(xyz, proj_eps, hint_center, uv);
+            return uv;
+        };
+        if (!lm.segments.empty()) {
+            for (const auto& seg : lm.segments) {
+                const int i0 = seg[0], i1 = seg[1];
+                if (i0 < 0 || i1 < 0 ||
+                    i0 >= static_cast<int>(lm.coord.size()) ||
+                    i1 >= static_cast<int>(lm.coord.size()) ||
+                    i0 == i1) continue;
+                segments.push_back({project(lm.coord[i0]), project(lm.coord[i1])});
+            }
+        } else {
+            for (std::size_t k = 1; k < lm.coord.size(); ++k)
+                segments.push_back({project(lm.coord[k - 1]), project(lm.coord[k])});
+        }
+    }
+    if (segments.size() < 2) return true;
+
+    // 2D 叉积：(b - a) × (p - a)
+    auto cross2d = [](const UV& a, const UV& b, const UV& p) -> double {
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    };
+    // 两点是否近似相同
+    auto same_pt = [&](const UV& a, const UV& b) -> bool {
+        const double dx = a[0] - b[0], dy = a[1] - b[1];
+        return dx * dx + dy * dy <= tol * tol;
+    };
+    // 点 p 是否在线段 [a, b] 内部（排除端点）
+    auto on_seg = [&](const UV& a, const UV& b, const UV& p) -> bool {
+        if (same_pt(p, a) || same_pt(p, b)) return false;
+        return std::min(a[0], b[0]) <= p[0] && p[0] <= std::max(a[0], b[0]) &&
+               std::min(a[1], b[1]) <= p[1] && p[1] <= std::max(a[1], b[1]);
+    };
 
     for (std::size_t i = 0; i < segments.size(); ++i) {
         for (std::size_t j = i + 1; j < segments.size(); ++j) {
-            if (geometry_intersection_utils::segments_intersect_improperly(
-                    segments[i], segments[j], tol)) {
+            const auto& s1 = segments[i];
+            const auto& s2 = segments[j];
+
+            // 跳过共享端点的线段（相邻段合法相交）
+            if (same_pt(s1.uv0, s2.uv0) || same_pt(s1.uv0, s2.uv1) ||
+                same_pt(s1.uv1, s2.uv0) || same_pt(s1.uv1, s2.uv1))
+                continue;
+
+            const double d1 = cross2d(s2.uv0, s2.uv1, s1.uv0);
+            const double d2 = cross2d(s2.uv0, s2.uv1, s1.uv1);
+            const double d3 = cross2d(s1.uv0, s1.uv1, s2.uv0);
+            const double d4 = cross2d(s1.uv0, s1.uv1, s2.uv1);
+
+            // 严格相交：两端点分别在对方直线两侧
+            if (((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) &&
+                ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)))
                 return false;
-            }
+
+            // 退化相交：端点落在另一线段内部
+            if (std::fabs(d1) <= tol && on_seg(s2.uv0, s2.uv1, s1.uv0)) return false;
+            if (std::fabs(d2) <= tol && on_seg(s2.uv0, s2.uv1, s1.uv1)) return false;
+            if (std::fabs(d3) <= tol && on_seg(s1.uv0, s1.uv1, s2.uv0)) return false;
+            if (std::fabs(d4) <= tol && on_seg(s1.uv0, s1.uv1, s2.uv1)) return false;
         }
     }
     return true;
@@ -184,23 +258,6 @@ inline bool try_stl_remesh(
 {
     out = TiGER::SurfaceMesh{};
     try {
-        // Step 1: STL 离散（PSurf_TGrid_STL 接受嵌套的边界列表）
-        // TiGER::DtSingleSurfaceParameters stl_args;
-        // std::vector<std::vector<TiGER::LineMesh>> nested_bnd = {boundaries};
-        // TiGER::SurfaceMesh stl_mesh;
-        // TiGER::discretize_surface::PSurf_TGrid_STL(
-        //     surface, nested_bnd, stl_args, size_fn, stl_mesh);
-        // if (stl_mesh.tris.empty()) return false;
-
-        // // Step 2: TGrid_Opt 重网格化
-        // TiGER::TMeshSurfRemeshParameter remesh_args;
-        // remesh_args.settremesh_b_extern_sizefield(true);
-        // remesh_args.size_function = size_fn;
-        // remesh_args.settremesh_eps(1e-5);
-        // remesh_args.settremesh_feature_angle_(180);
-        // remesh_args.settremesh_split_num(2);
-        // remesh_args.settremesh_max_pass(10);
-        // TiGER::discretize_surface_remesh::TGrid_Opt(per_surf_mesh, remesh_args, out);
     } catch (...) {
         out = TiGER::SurfaceMesh{};
         return false;
@@ -230,24 +287,7 @@ inline bool try_hole_filling_remesh(
 {
     out = TiGER::SurfaceMesh{};
     try {
-        // Step 1: 先用 STL 法生成粗网格（作为 TGrid_Repair 的输入）
-        TiGER::DtSingleSurfaceParameters stl_args;
-        TiGER::SurfaceMesh rough_mesh;
-        TiGER::discretize_surface::PSurf_TGrid_STL(
-            surface, boundaries, stl_args, size_fn, rough_mesh);
-        if (rough_mesh.tris.empty()) return false;
 
-        // Step 2: Hole Filling / 修复自交（TGrid_Repair）
-        TiGER::TMeshSurfParameter repair_args;
-        TiGER::SurfaceMesh repaired_mesh;
-        TiGER::discrete_geometry_repair::TGrid_Repair(
-            rough_mesh, repair_args, repaired_mesh);
-        if (repaired_mesh.tris.empty()) return false;
-
-        // Step 3: Remesh 优化
-        TiGER::TMeshSurfRemeshParameter remesh_args;
-        TiGER::discretize_surface_remesh::TGrid_Opt(repaired_mesh, remesh_args, out);
-        // TODO: 根据尺寸场配置 remesh 参数
     } catch (...) {
         out = TiGER::SurfaceMesh{};
         return false;
