@@ -124,10 +124,9 @@ inline bool try_dt_remesh(
     try {
         // Step 1: DT 离散（PSurf_TGrid_STL 使用 DT2D 进行参数空间三角化）
         TiGER::DtSingleSurfaceParameters dts_args;
-        std::vector<std::vector<TiGER::LineMesh>> nested_bnd = {boundaries};
         TiGER::SurfaceMesh dt_mesh;
         TiGER::discretize_surface::PSurf_TGrid_STL(
-            surface, nested_bnd, dts_args, size_fn, dt_mesh);
+            surface, boundaries, dts_args, size_fn, dt_mesh);
         if (dt_mesh.tris.empty()) return false;
 
         // Step 2: TGrid_Opt 重网格化（参考 ship_utils::reMesh 的参数配置）
@@ -211,10 +210,9 @@ inline bool try_hole_filling_remesh(
     try {
         // Step 1: 先用 STL 法生成粗网格（作为 TGrid_Repair 的输入）
         TiGER::DtSingleSurfaceParameters stl_args;
-        std::vector<std::vector<TiGER::LineMesh>> nested_bnd = {boundaries};
         TiGER::SurfaceMesh rough_mesh;
         TiGER::discretize_surface::PSurf_TGrid_STL(
-            surface, nested_bnd, stl_args, size_fn, rough_mesh);
+            surface, boundaries, stl_args, size_fn, rough_mesh);
         if (rough_mesh.tris.empty()) return false;
 
         // Step 2: Hole Filling / 修复自交（TGrid_Repair）

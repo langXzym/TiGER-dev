@@ -310,7 +310,7 @@ TEST_CASE("myTest", "[myTest]")
 	std::ofstream dbg_file("debug_connectivity.txt");
 
 	bool fl = 1;
-	std::vector<string> rec;
+	std::vector<std::string> rec;
 	std::vector<std::vector<TiGER::LineMesh>> sf_boundary(Geo.surfaces_.size());
 	for (int i = 0; i < static_cast<int>(Geo.topo_surf_to_curves_.size()); i++) {
 		for (int j = 0; j < static_cast<int>(Geo.topo_surf_to_curves_[i].size()); j++) {

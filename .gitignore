@@ -2,8 +2,8 @@ extern*
 include*
 lib*
 build*
-doc*
 bin*
 .vscode*
 .vs*
 models*
+windows_x64_msvc_2022*

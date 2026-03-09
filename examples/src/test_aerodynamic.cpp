@@ -55,7 +55,7 @@ struct Args {
     std::vector<double> surfaceFieldSize;        // 局部面尺寸控制：存储每个几何面（Face）被指定的特定网格大小
     std::vector<double> curveFieldSize;          // 局部线尺寸控制：存储每条几何线（Curve）被指定的特定网格大小
     BCInfo bcInfo;                               // 边界条件信息：包括各边界的名称、类型（如 WALL, SYMM）及关联的面 ID
-    TiGER::BoundaryLayerParameters bdryArgs;     // 边界层（棱柱层）参数：首层高度、层数、增长率等
+    TiGER::ALMBoundaryLayerParameters bdryArgs;  // 边界层（棱柱层）参数：首层高度、层数、增长率等
     TiGER::TetrahedraParameters tetArgs;         // 四面体体网格参数：优化等级、网格质量控制等
 };
 
@@ -659,7 +659,7 @@ TEST_CASE("test_aerodynamic", "[test0]")
     std::cout << "  - Number of layers: " << args.bdryArgs.getvgrid_number_of_layer() << std::endl;
     std::cout << "  - Growth ratio: " << args.bdryArgs.getvgrid_ratio() << std::endl;
     
-    TiGER::ptgrid_alm::PGrid_ALM(global_surface_mesh,
+    TiGER::ptgrid::PGrid_ALM(global_surface_mesh,
         geometry.surfaces_,
         args.bdryArgs,
         prismvmesh,

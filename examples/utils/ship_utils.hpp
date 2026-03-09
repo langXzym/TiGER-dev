@@ -873,7 +873,7 @@ void tigership_generate_volumne_mesh(std::string filepath,
                                      std::string filename,
                                      std::vector<int> bdlist,
                                      TiGER::SurfaceMesh &boundary_mesh,
-                                     const TiGER::BoundaryLayerParameters &args_bdry,
+                                     const TiGER::ALMBoundaryLayerParameters &args_bdry,
                                      const TiGER::TetrahedraParameters &args_vmesh,
                                      TiGER::SizingFunction &size_field,
                                      TiGER::VolumeMesh &vmesh)
@@ -898,13 +898,13 @@ void tigership_generate_volumne_mesh(std::string filepath,
 
     std::cout << "start generatePrismaticMesh" << std::endl;
     try {
-        TiGER::ptgrid_alm::PGrid_ALM(boundary_mesh,
-                                                         surfaces,
-                                                         args_bdry,
-                                                         vol_mesh,
-                                                         out_boundary_mesh,
-                                                         tris_boundary_mesh,
-                                                         tris_boundary_point_l2g);
+        TiGER::ptgrid::PGrid_ALM(boundary_mesh,
+                                 surfaces,
+                                 args_bdry,
+                                 vol_mesh,
+                                 out_boundary_mesh,
+                                 tris_boundary_mesh,
+                                 tris_boundary_point_l2g);
     } catch (std::exception e) {
         std::cout << e.what();
     }
@@ -1404,7 +1404,7 @@ void generateUnstructSurfaceMesh(TiGER::Geometry &shipGeometry,
         TiGER::mergeMesh(surface_mesh, shipSurfaceMesh);
 
 #if ENABLE_VTK_OUTPUT
-        TiGER::writeMesh(+"../models/ship/ship_surfacemesh.vtk", shipSurfaceMesh);
+    TiGER::writeMesh("../models/ship/ship_surfacemesh.vtk", shipSurfaceMesh);
 #endif
     } else {
         shipSurfaceMesh = shipSTLMesh;
@@ -1507,8 +1507,7 @@ void generateUnstructSurfaceMesh(TiGER::Geometry &shipGeometry,
     find_hanging_face(surfacemesh_with_watersurface);
 #if ENABLE_VTK_OUTPUT
     TiGER::writeMesh("../models/ship/test_with_hangingface.vtk",
-                     surfacemesh_with_watersurface,
-                     "hangingface");
+                     surfacemesh_with_watersurface);
 #endif
 
     // 9.2: 删除悬挂面
@@ -1573,7 +1572,7 @@ void reMesh(TiGER::SurfaceMesh &shipSurfaceMesh, const Args_ship &shipArgs)
     shipSurfaceMesh = surfmesh_out_remesh;
 
 #if ENABLE_VTK_OUTPUT
-    TiGER::writeMesh("../models/ship/test_remesh.vtk", surfmesh_out_remesh, "faceid");
+    TiGER::writeMesh("../models/ship/test_remesh.vtk", surfmesh_out_remesh);
 #endif
 }
 
@@ -1597,14 +1596,14 @@ void generateBoundaryMesh(TiGER::SurfaceMesh &shipSurfacemesh,
     TiGER::classifyFacets(shipSurfaceMeshUp, 3);
 
 #if ENABLE_VTK_OUTPUT
-    TiGER::writeMesh("../models/ship/mesh_up.vtk", shipSurfaceMeshUp, "faceid");
+    TiGER::writeMesh("../models/ship/mesh_up.vtk", shipSurfaceMeshUp);
 #endif
 
     TiGER::classifyFacets(shipSurfaceMeshDown, 3);
     TiGER::mergeElements(shipSurfaceMeshDown);
 
 #if ENABLE_VTK_OUTPUT
-    TiGER::writeMesh("../models/ship/mesh_down.vtk", shipSurfaceMeshDown, "faceid");
+    TiGER::writeMesh("../models/ship/mesh_down.vtk", shipSurfaceMeshDown);
 #endif
 }
 
@@ -1615,12 +1614,11 @@ void generateTetMesh(Args_ship &shipArgs,
                      TiGER::VolumeMesh &shipVolumeMesh)
 {
     TiGER::VolumeMesh vmesh_up, vmesh_down;
-    TiGER::BoundaryLayerParameters args_bdry;
+    TiGER::ALMBoundaryLayerParameters args_bdry;
     args_bdry.setvgrid_step_length(shipArgs.step_length_layer);
     args_bdry.setvgrid_number_of_layer(shipArgs.number_of_layer);
     args_bdry.setvgrid_ratio(shipArgs.ratio_layer);
     args_bdry.setvgrid_multiple_normal(false);
-    args_bdry.setvgrid_aniso_iso_blend(1);
     args_bdry.setvgrid_output_io(true);
 
     TiGER::TetrahedraParameters args_vmesh;

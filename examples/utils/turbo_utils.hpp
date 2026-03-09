@@ -15,7 +15,7 @@ namespace turbo {
 
 struct MeshParam {
     TiGER::IsotropicSurfaceParametersTri surfaceArgs;
-    TiGER::BoundaryLayerParameters boundaryLayerArgs;
+    TiGER::ALMBoundaryLayerParameters boundaryLayerArgs;
     TiGER::TetrahedraParameters tetArgs;
     TiGER::generateStlParameters stlArgs;
     TiGER::BackGroundParameters sizeFieldArgs;
@@ -353,7 +353,6 @@ int setArgs(const MeshProp &prop, Args &args, MeshParam &param)
     param.boundaryLayerArgs.setvgrid_number_of_layer(args.boundaryLayerNumber);
     param.boundaryLayerArgs.setvgrid_ratio(args.growthRatio);
     param.boundaryLayerArgs.setvgrid_multiple_normal(false);
-    param.boundaryLayerArgs.setvgrid_aniso_iso_blend(0);
     param.boundaryLayerArgs.setvgrid_output_io(false);
 
     // args_vmesh.setgrowsize(0.9);
@@ -843,13 +842,13 @@ int generateBoundaryLayer(const Args &args,
         prop.globalSurfaceMesh.bc.per_face[9 + i] = mediate.translation[i];
     }
 
-    TiGER::ptgrid_alm::PGrid_ALM(prop.globalSurfaceMesh,
-                                     prop.surfaces,
-                                     param.boundaryLayerArgs,
-                                     prop.boundaryVolumeMesh,
-                                     prop.boundarySurfaceMesh,
-                                     prop.boundaryTopSurfaceMesh,
-                                     prop.trisBoundaryPointL2g);
+    TiGER::ptgrid::PGrid_ALM(prop.globalSurfaceMesh,
+                             prop.surfaces,
+                             param.boundaryLayerArgs,
+                             prop.boundaryVolumeMesh,
+                             prop.boundarySurfaceMesh,
+                             prop.boundaryTopSurfaceMesh,
+                             prop.trisBoundaryPointL2g);
 
     // TODO: delete output
     TiGER::writeMesh("boundaryLayerSurface.vtk", prop.boundarySurfaceMesh);
