@@ -1,3 +1,4 @@
+#define _USE_MATH_DEFINES
 #define CATCH_CONFIG_MAIN
 
 #include "catch.hpp"
@@ -7,6 +8,7 @@
 
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -293,4 +295,116 @@ TEST_CASE("tiger 1.5 base", "[test_remesh]")
 
 	// 学习型示例：允许个别面失败，但至少应有一部分网格生成成功。
 	REQUIRE(sf_mesh2.tris.size() > 0);
+}
+
+// ============================================================
+// 针对新修复的纯合成单元测试
+// ============================================================
+
+/**
+ * @brief [修复1] 自闭合曲线：单条首尾近重曲线应识别为 1 个自闭合环。
+ *
+ * 场景：圆弧/整圆离散后 coord.front() ≈ coord.back()（偏差 1e-10，远小于 eps）。
+ * 期望：ok=true，loops.size()==1，dangling_edge_indices 为空。
+ */
+TEST_CASE("dedup: single self-closing curve", "[dedup][unit][self-closing]")
+{
+    // 构造一条"整圆"近似：8 个点，最后一个点 ≈ 第一个点（偏差 1e-10）
+    TiGER::LineMesh circle;
+    const double R = 1.0;
+    for (int k = 0; k <= 8; ++k) {
+        const double theta = k * 2.0 * M_PI / 8.0;
+        circle.coord.push_back({{R * std::cos(theta), R * std::sin(theta), 0.0}});
+    }
+    // 最后一个点故意加微小偏差模拟 OCC 浮点噪声
+    circle.coord.back()[0] += 1e-10;
+
+    std::vector<TiGER::LineMesh> boundaries = {circle};
+    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+
+    std::cout << "[self-closing] " << res.message << "\n";
+    REQUIRE(res.ok);
+    REQUIRE(res.loops.size() == 1);
+    REQUIRE(res.dangling_edge_indices.empty());
+}
+
+/**
+ * @brief [修复1] 自闭合曲线 + 外开放链混合：1 自闭合环 + 1 三角外环 = 2 环。
+ *
+ * 场景：1 条整圆（孔）+ 3 条构成三角形外轮廓的开放链。
+ * 期望：ok=true，loops.size()==2，dangling_edge_indices 为空。
+ */
+TEST_CASE("dedup: self-closing + open triangle", "[dedup][unit][self-closing]")
+{
+    // 自闭合圆（孔，置于三角形内部）
+    TiGER::LineMesh circle;
+    for (int k = 0; k <= 6; ++k) {
+        const double theta = k * 2.0 * M_PI / 6.0;
+        circle.coord.push_back({{0.5 + 0.2 * std::cos(theta),
+                                  0.5 + 0.2 * std::sin(theta), 0.0}});
+    }
+    circle.coord.back()[0] += 1e-10; // 首尾近重
+
+    // 三角外环（3 边，端点引入 1e-9 噪声）
+    TiGER::LineMesh t0, t1, t2;
+    t0.coord = {{{0.0, 0.0, 0.0}}, {{2.0, 0.0, 0.0}}};
+    t1.coord = {{{2.0 + 1e-9, 0.0, 0.0}}, {{1.0, 2.0, 0.0}}};
+    t2.coord = {{{1.0 + 1e-9, 2.0, 0.0}}, {{0.0 + 1e-9, 0.0, 0.0}}};
+
+    std::vector<TiGER::LineMesh> boundaries = {circle, t0, t1, t2};
+    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+
+    std::cout << "[self-closing+triangle] " << res.message
+              << "  loops=" << res.loops.size() << "\n";
+    REQUIRE(res.ok);
+    REQUIRE(res.loops.size() == 2);
+    REQUIRE(res.dangling_edge_indices.empty());
+}
+
+/**
+ * @brief [修复3] 悬挂边检测：三角形 + 1 条悬挂边应返回 ok=false。
+ *
+ * 场景：4 条曲线，其中 3 条构成三角闭环，第 4 条从顶点 A 悬挂出去。
+ * 期望：ok=false，dangling_edge_indices.size()==1。
+ */
+TEST_CASE("dedup: dangling edge detection", "[dedup][unit][dangling]")
+{
+    // 三角形（P0->P1->P2->P0），端点有 1e-9 噪声
+    TiGER::LineMesh e0, e1, e2;
+    e0.coord = {{{0.0, 0.0, 0.0}}, {{4.0, 0.0, 0.0}}};
+    e1.coord = {{{4.0 + 1e-9, 0.0, 0.0}}, {{2.0, 3.0, 0.0}}};
+    e2.coord = {{{2.0 + 1e-9, 3.0, 0.0}}, {{0.0 + 1e-9, 0.0, 0.0}}};
+
+    // 悬挂边：从 P0 出发，终点 D 未与任何边相连
+    TiGER::LineMesh dangle;
+    dangle.coord = {{{0.0 + 1e-9, 0.0, 0.0}}, {{-1.0, -1.0, 0.0}}};
+
+    std::vector<TiGER::LineMesh> boundaries = {e0, e1, e2, dangle};
+    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+
+    std::cout << "[dangling] " << res.message << "\n";
+    REQUIRE_FALSE(res.ok);
+    REQUIRE(res.dangling_edge_indices.size() == 1);
+    // DFS 仍能找到三角环，只是整体 ok=false
+    REQUIRE(!res.loops.empty());
+}
+
+/**
+ * @brief [回归] 两条断开的开放链（无法形成任何环）应返回 ok=false。
+ *
+ * 场景：A->B, C->D 互不相连，图拓扑中无闭环。
+ * 期望：ok=false，loops 为空。
+ */
+TEST_CASE("dedup: disconnected open chains", "[dedup][unit][regression]")
+{
+    TiGER::LineMesh ab, cd;
+    ab.coord = {{{0.0, 0.0, 0.0}}, {{1.0, 0.0, 0.0}}};
+    cd.coord = {{{2.0, 0.0, 0.0}}, {{3.0, 0.0, 0.0}}};
+
+    std::vector<TiGER::LineMesh> boundaries = {ab, cd};
+    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+
+    std::cout << "[disconnected] " << res.message << "\n";
+    REQUIRE_FALSE(res.ok);
+    REQUIRE(res.loops.empty());
 }

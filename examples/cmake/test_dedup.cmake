@@ -17,6 +17,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     ${CMAKE_SOURCE_DIR}/extern/yaml/include
     ${EXTERN_DIR}/cgns/include
     ${CMAKE_SOURCE_DIR}/utils
+    ${CMAKE_SOURCE_DIR}/utils/demo_utils
 )
 
 target_link_directories(

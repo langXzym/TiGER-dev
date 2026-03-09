@@ -2,7 +2,7 @@ message("Building aerodynamic example for Tiger 1.5")
 project(aerodynamic)
 
 # 配置需要的源码文件
-set(SOURCE ${CMAKE_SOURCE_DIR}/src/test_aerodynamic.cpp)
+set(SOURCE ${CMAKE_SOURCE_DIR}/src/demo_samples/test_aerodynamic.cpp)
 
 # 配置可执行文件
 add_executable(${PROJECT_NAME} ${SOURCE})

@@ -2,7 +2,7 @@ message("Building ship example for Tiger 1.5")
 project(ship)
 
 # 配置需要的源码文件
-set(SOURCE ${CMAKE_SOURCE_DIR}/src/test_ship.cpp)
+set(SOURCE ${CMAKE_SOURCE_DIR}/src/demo_samples/test_ship.cpp)
 
 # 配置可执行文件
 add_executable(${PROJECT_NAME} ${SOURCE})
@@ -20,6 +20,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     ${CMAKE_SOURCE_DIR}/extern/yaml/include
     ${EXTERN_DIR}/cgns/include
     ${CMAKE_SOURCE_DIR}/utils
+    ${CMAKE_SOURCE_DIR}/utils/demo_utils
 )
 
 target_link_directories(

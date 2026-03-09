@@ -8,10 +8,11 @@
  * 被描述为坐标极近但数值上不完全相同的两个点。这导致后续绕环 DFS 无法正确成环。
  *
  * 核心策略：
- *   - 仅对 LineMesh 的端点（coord.front() / coord.back()）做跨曲线配对检测；
- *   - 采用自适应阈值 eps = min_segment_length × 1e-3，而非固定常数；
- *     理由：浮点误差量级 ~1e-9，合法顶点间距 ≥ min_segment_length，
- *           因此 eps 远小于合法顶点间距，不会误合并。
+ *   - 对 LineMesh 端点（coord.front() / coord.back()）做全量配对检测，
+ *     包括同一条 LineMesh 的首尾（自闭合曲线识别依赖于此）；
+ *   - 采用自适应阈值 eps = min_segment_length × 1e-2，而非固定常数；
+ *     理由：自闭合曲线首尾距离 ≈ OCC 浮点噪声（~1e-9），远小于 eps；
+ *           开放曲线首尾在几何意义上相距 >> eps，不会误合并。
  *   - 用 Union-Find 聚类后写回 LineMesh，保证共享顶点坐标完全一致。
  *   - 之后直接基于端点拓扑运行 DFS 寻环（改编自 examples/samples/loop.cpp）。
  */
@@ -110,7 +111,10 @@ struct DedupeResult {
 /**
  * @brief 对一组 LineMesh 的端点进行自适应精准合并。
  *
- * 仅处理不同 LineMesh 之间的端点，同一条 LineMesh 的首尾永远不强制合并。
+ * 对所有端点（包括同一条 LineMesh 的首尾）做全量配对检测。
+ * 自闭合曲线（如整圆、整椭圆）的首尾距离 ≈ OCC 浮点噪声，会被合并为同一规范点，
+ * 后续 detect_loops 步骤2a 依赖此行为来识别自闭合环。
+ * 开放曲线首尾距离在几何意义上 >> eps，不会被误合并。
  * 合并后将规范坐标写回 LineMesh 的 coord.front() / coord.back()，
  * 保证后续拓扑建图时共享顶点坐标完全一致。
  *
@@ -165,15 +169,12 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
         endpoints[2 * i + 1] = boundaries[i].coord.back();
     }
 
-    // ---- 步骤 3：跨 LineMesh 端点配对 + Union-Find 聚类 ----
-    // 只检测不同 LineMesh 的端点对（i/2 != j/2）
+    // ---- 步骤 3：全量端点配对 + Union-Find 聚类 ----
+    // 包括同一条 LineMesh 的首尾（自闭合曲线首尾 ≈ 0，会被正确合并）
     // O(N^2)，N 通常 < 100，完全可接受
     UnionFind uf(2 * N);
     for (int i = 0; i < 2 * N; ++i) {
         for (int j = i + 1; j < 2 * N; ++j) {
-            if (i / 2 == j / 2)
-                continue; // 同一条 LineMesh 的首尾，跳过
-
             const double dx   = endpoints[i][0] - endpoints[j][0];
             const double dy   = endpoints[i][1] - endpoints[j][1];
             const double dz   = endpoints[i][2] - endpoints[j][2];
@@ -182,7 +183,7 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
             if (dist < eps) {
                 if (!uf.same(i, j)) {
                     uf.unite(i, j);
-                    ++result.num_merges;
+                    ++ result.num_merges;
                     MergeRecord rec;
                     rec.lm_a       = i / 2;
                     rec.is_front_a = (i % 2 == 0);
@@ -393,6 +394,7 @@ struct LoopDetectionResult {
     DedupeResult                       dedup;  ///< 去重元信息
     std::vector<Eigen::Vector2i>       topo;   ///< 去重后的拓扑边列表
     std::vector<std::vector<int>>      loops;  ///< 找到的所有闭环（规范点 ID）
+    std::vector<int>                   dangling_edge_indices; ///< 未被任何环覆盖的拓扑边下标（空则全部成环）
 };
 
 /**
@@ -400,8 +402,14 @@ struct LoopDetectionResult {
  *
  * 调用方只需传入一个面的边界 LineMesh 列表，函数将：
  *   1. 自适应合并近重端点（就地修改 boundaries 的首尾坐标）；
- *   2. 构建端点拓扑图；
- *   3. DFS 提取所有闭环并返回。
+ *   2a. 识别自闭合曲线（去重后首尾规范 ID 相同），直接作为独立闭环加入 loops；
+ *   2b. 对其余开放曲线构建端点拓扑图；
+ *   3. DFS 在开放链边上提取所有闭环（追加到 loops）；
+ *   4. 悬挂边检测：确保所有开放链边均已被某个闭环覆盖。
+ *
+ * 自闭合曲线场景：圆、椭圆等单曲线边界，OCC 拓扑将其首尾描述为同一顶点，
+ * 或离散后 coord.front() ≈ coord.back() 被合并为同一规范点。
+ * 这类曲线本身即为完整闭合环，以单节点列表 {id} 存入 loops，不参与 DFS。
  *
  * @param[in,out] boundaries 边界 LineMesh（端点坐标将被就地修改）
  * @return LoopDetectionResult
@@ -418,22 +426,68 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
     // 1) 端点去重
     result.dedup = dedupe_endpoints(boundaries);
 
-    // 2) 构建拓扑边
-    const int N  = static_cast<int>(boundaries.size());
-    result.topo  = build_topo_edges(result.dedup, N);
+    // 2a) 识别自闭合曲线：去重后首尾规范 ID 相同，直接作为独立闭环
+    const int N = static_cast<int>(boundaries.size());
+    for (int i = 0; i < N; ++i) {
+        if (result.dedup.canonical_id[2 * i] == result.dedup.canonical_id[2 * i + 1])
+            result.loops.push_back({result.dedup.canonical_id[2 * i]});
+    }
+    const int n_self_closing = static_cast<int>(result.loops.size());
+
+    // 2b) 构建拓扑边（build_topo_edges 内部跳过自闭合边，仅保留开放链）
+    result.topo = build_topo_edges(result.dedup, N);
 
     if (result.topo.empty()) {
-        result.message = "no valid topology edges after dedup";
+        // 所有边界曲线均已自闭合，拓扑合法
+        if (n_self_closing > 0) {
+            std::ostringstream oss;
+            oss << "ok | " << n_self_closing << " self-closing loop(s)"
+                << " | eps=" << result.dedup.merge_tol_used;
+            result.ok      = true;
+            result.message = oss.str();
+        } else {
+            result.message = "no valid topology edges after dedup";
+        }
         return result;
     }
 
-    // 3) DFS 寻环
+    // 3) DFS 寻环（仅处理开放链边，向 result.loops 追加）
     const int num_nodes = static_cast<int>(result.dedup.canonical_coords.size());
     get_all_loops(num_nodes, result.topo, result.loops);
 
-    if (result.loops.empty()) {
+    if (static_cast<int>(result.loops.size()) == n_self_closing) {
+        // DFS 未能从开放链中找到任何新环
         result.message = "no loops found (graph may be disconnected or topology invalid)";
         return result;
+    }
+
+    // 4) 悬挂边检测：确保每条开放链边（topo 中的边）都被某个 DFS 闭环覆盖。
+    //    单节点自闭合环（sz < 2）不参与开放链的覆盖关系，跳过。
+    {
+        std::set<std::pair<int, int>> loop_edges;
+        for (const auto& loop : result.loops) {
+            const int sz = static_cast<int>(loop.size());
+            if (sz < 2) continue; // 自闭合环，跳过
+            for (int k = 0; k < sz; ++k) {
+                const int u = loop[k];
+                const int v = loop[(k + 1) % sz];
+                loop_edges.insert({std::min(u, v), std::max(u, v)});
+            }
+        }
+        for (int i = 0; i < static_cast<int>(result.topo.size()); ++i) {
+            const int a = result.topo[i].x();
+            const int b = result.topo[i].y();
+            if (!loop_edges.count({std::min(a, b), std::max(a, b)}))
+                result.dangling_edge_indices.push_back(i);
+        }
+        if (!result.dangling_edge_indices.empty()) {
+            std::ostringstream oss;
+            oss << "dangling edge(s) detected: "
+                << result.dangling_edge_indices.size()
+                << " boundary curve(s) not part of any closed loop";
+            result.message = oss.str();
+            return result; // ok remains false
+        }
     }
 
     std::ostringstream oss;

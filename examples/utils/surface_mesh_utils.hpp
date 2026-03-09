@@ -8,6 +8,7 @@
  * 所有实现目前为框架骨架（stub），具体逻辑待后续完善（标有 TODO）。
  */
 
+#include "endpoint_dedup.hpp"
 #include "tiger.h"
 
 #include <algorithm>
@@ -81,15 +82,22 @@ inline bool check_boundary_self_intersection(
         hint_center = {(scale[0] + scale[1]) * 0.5, (scale[2] + scale[3]) * 0.5};
     }
 
-    // 收集所有线段并投影到 UV 平面
+    // 收集所有线段并投影到 UV 平面。
+    // 对每条 LineMesh 逐点做连续投影链：上一个点的 UV 结果作为下一个点的 hint，
+    // prev_uv 跨 LineMesh 延续，避免每次从全局固定初值出发。
+    // 这解决了 UV 域不包含原点时固定 hint={0,0} 导致投影偏差的问题。
     std::vector<UVSeg> segments;
+    UV prev_uv = hint_center;
     for (const auto& lm : boundaries) {
         if (lm.coord.size() < 2) continue;
-        auto project = [&](const std::array<double, 3>& xyz) -> UV {
-            UV uv;
-            surface->projectFunction(xyz, proj_eps, hint_center, uv);
-            return uv;
-        };
+
+        // 先对本条 LineMesh 所有点做顺序投影，缓存结果
+        std::vector<UV> uv_cache(lm.coord.size());
+        for (std::size_t k = 0; k < lm.coord.size(); ++k) {
+            surface->projectFunction(lm.coord[k], proj_eps, prev_uv, uv_cache[k]);
+            prev_uv = uv_cache[k]; // 连续传递
+        }
+
         if (!lm.segments.empty()) {
             for (const auto& seg : lm.segments) {
                 const int i0 = seg[0], i1 = seg[1];
@@ -97,11 +105,11 @@ inline bool check_boundary_self_intersection(
                     i0 >= static_cast<int>(lm.coord.size()) ||
                     i1 >= static_cast<int>(lm.coord.size()) ||
                     i0 == i1) continue;
-                segments.push_back({project(lm.coord[i0]), project(lm.coord[i1])});
+                segments.push_back({uv_cache[i0], uv_cache[i1]});
             }
         } else {
             for (std::size_t k = 1; k < lm.coord.size(); ++k)
-                segments.push_back({project(lm.coord[k - 1]), project(lm.coord[k])});
+                segments.push_back({uv_cache[k - 1], uv_cache[k]});
         }
     }
     if (segments.size() < 2) return true;
@@ -293,6 +301,94 @@ inline bool try_hole_filling_remesh(
         return false;
     }
     return !out.tris.empty();
+}
+
+// ============================================================
+// 内外环识别
+// ============================================================
+
+/// 环的拓扑类型
+enum class LoopType {
+    Outer,   ///< 外环（面的外部轮廓，绕向与 UV 正方向一致）
+    Inner,   ///< 内环（孔洞轮廓，绕向与外环相反）
+    Unknown  ///< 无法判断（环节点数 < 3，或曲面不支持投影）
+};
+
+/**
+ * @brief 在 UV 参数平面上识别内外环
+ *
+ * 对 detect_loops 返回的每个拓扑环，将其规范点坐标用连续投影链投影到
+ * 曲面 UV 平面，用 Shoelace 公式计算有符号面积并判断绕向。
+ * 面积绝对值最大的环被视为外环（基准），其余与之绕向相反的环为内环。
+ *
+ * 前提：detect_loops 已返回 ok=true（所有边均成环）。
+ *
+ * @param res      detect_loops 的结果（loops 及 canonical_coords）
+ * @param surface  几何曲面（用于 3D->UV 投影）
+ * @param proj_eps 投影迭代容差
+ * @return 与 res.loops 等长的类型列表；res.loops 为空时返回空列表
+ */
+inline std::vector<LoopType> classify_loop_orientations(
+    const endpoint_dedup::LoopDetectionResult&      res,
+    const std::shared_ptr<TiGER::GeometrySurface>&  surface,
+    double                                          proj_eps = 1e-6)
+{
+    const int n_loops = static_cast<int>(res.loops.size());
+    std::vector<LoopType> types(n_loops, LoopType::Unknown);
+
+    if (!surface || !surface->projectFunction || n_loops == 0)
+        return types;
+
+    // UV 域中心作为首个投影 hint
+    std::array<double, 2> hint_center = {0.0, 0.0};
+    if (surface->getUVScaleFunction) {
+        const auto scale = surface->getUVScaleFunction();
+        hint_center = {(scale[0] + scale[1]) * 0.5, (scale[2] + scale[3]) * 0.5};
+    }
+
+    std::vector<double> signed_areas(n_loops, 0.0);
+    for (int li = 0; li < n_loops; ++li) {
+        const auto& loop = res.loops[li];
+        if (static_cast<int>(loop.size()) < 3) continue;
+
+        // 连续投影链：每个节点用前一节点的 UV 结果作 hint
+        std::vector<std::array<double, 2>> uvs;
+        uvs.reserve(loop.size());
+        std::array<double, 2> cur_hint = hint_center;
+        for (int vid : loop) {
+            std::array<double, 2> uv = {};
+            surface->projectFunction(
+                res.dedup.canonical_coords[vid], proj_eps, cur_hint, uv);
+            uvs.push_back(uv);
+            cur_hint = uv;
+        }
+
+        // Shoelace 公式计算有符号面积
+        double area = 0.0;
+        const int m = static_cast<int>(uvs.size());
+        for (int k = 0; k < m; ++k) {
+            const auto& p0 = uvs[k];
+            const auto& p1 = uvs[(k + 1) % m];
+            area += p0[0] * p1[1] - p1[0] * p0[1];
+        }
+        signed_areas[li] = area * 0.5;
+    }
+
+    // 以绝对值最大的环作为参照（该环为外环）
+    int ref_idx = 0;
+    for (int li = 1; li < n_loops; ++li) {
+        if (std::fabs(signed_areas[li]) > std::fabs(signed_areas[ref_idx]))
+            ref_idx = li;
+    }
+    const bool positive_is_outer = (signed_areas[ref_idx] > 0.0);
+
+    for (int li = 0; li < n_loops; ++li) {
+        if (static_cast<int>(res.loops[li].size()) < 3) continue;
+        types[li] = ((signed_areas[li] > 0.0) == positive_is_outer)
+                    ? LoopType::Outer
+                    : LoopType::Inner;
+    }
+    return types;
 }
 
 } // namespace surface_mesh_utils
