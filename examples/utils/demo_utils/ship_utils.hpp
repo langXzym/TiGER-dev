@@ -1550,11 +1550,11 @@ void reMesh(TiGER::SurfaceMesh &shipSurfaceMesh, const Args_ship &shipArgs)
     }
 
     TiGER::TMeshSurfRemeshParameter args_remesh;
-    args_remesh.settremesh_b_extern_sizefield(true);
-    args_remesh.settremesh_eps(1e-5);
-    args_remesh.settremesh_feature_angle_(180);
-    args_remesh.settremesh_split_num(2);
-    args_remesh.settremesh_max_pass(10);
+    args_remesh.settremesh_b_extern_sizefield(true); // 启用外部尺寸场，按 size_field 控制局部网格尺寸
+    args_remesh.settremesh_eps(1e-5);                // 几何容差，用于点边距离、重合判断等鲁棒性控制
+    args_remesh.settremesh_feature_angle_(180);      // 特征角阈值，180 表示尽量不过滤几何转角
+    args_remesh.settremesh_split_num(2);             // 单次局部分裂/细化的强度参数
+    args_remesh.settremesh_max_pass(10);             // 最大迭代轮数，控制重网格优化次数上限
     args_remesh.size_function = shipArgs.size_field;
     args_remesh.conformal_edge = conformaing_edge_remesh;
     args_remesh.constrained_edge = constrained_edge_remesh;

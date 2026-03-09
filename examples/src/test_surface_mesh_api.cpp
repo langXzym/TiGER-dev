@@ -98,6 +98,19 @@ static void build_surface_boundaries(
     }
 }
 
+static void save_face_meshes(const std::vector<TiGER::SurfaceMesh>& face_meshes,
+                             const int attempt)
+{
+    for (int i = 0; i < static_cast<int>(face_meshes.size()); ++i) {
+        if (face_meshes[i].tris.empty()) continue;
+
+        const std::string file_name =
+            "output_surface_face_" + std::to_string(i) +
+            "_attempt_" + std::to_string(attempt) + ".vtk";
+        TiGER::writeMesh(file_name, face_meshes[i]);
+    }
+}
+
 // ============================================================
 // 面网格生成 API 主流程
 // ============================================================
@@ -334,6 +347,9 @@ static bool generate_surface_mesh_api(
             }
         }
 
+        save_face_meshes(face_meshes, attempt);
+        std::cout << "[API] Face meshes saved for attempt " << attempt << ".\n";
+
         // ------------------------------------------------------------------
         // 5. 合并所有曲面的面网格
         // ------------------------------------------------------------------
@@ -346,6 +362,8 @@ static bool generate_surface_mesh_api(
         // ------------------------------------------------------------------
         if (surface_mesh_utils::check_total_intersection(merged)) {
             std::cout << "[API] Total intersection check passed.\n";
+            TiGER::writeMesh("output_surface_mesh.vtk", merged);
+            std::cout << "[API] Saved merged surface mesh to output_surface_mesh.vtk\n";
             output_mesh = merged;
             return true;
         }
@@ -359,7 +377,7 @@ static bool generate_surface_mesh_api(
         }
 
     } // end retry loop
-
+    
     return false;
 }
 
@@ -409,7 +427,6 @@ TEST_CASE("surface mesh api", "[surface_mesh_api]")
     if (ok) {
         std::cout << "[API] Success! "
                   << output_mesh.tris.size() << " triangles.\n";
-        TiGER::writeMesh("output_surface_mesh.vtk", output_mesh);
     } else {
         std::cout << "[API] Failed.\n";
     }
