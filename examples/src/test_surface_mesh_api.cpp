@@ -108,7 +108,7 @@ static void build_surface_boundaries(
  * 完整流程：
  *   1. 读取模型
  *   2. 构建尺寸场（未传入时自动构建自适应尺寸场）
- *   3. 预处理（每次生成前执行）：离散所有曲线 + 端点去重 + 绕环检测（模型层面合法性检查）
+ *   3. 预处理（每次生成前执行）：离散所有曲线 + 端点去重 + 绕环检测 + 边界自交检查
  *   4. 主循环（最多重试 params.max_scale_retries 次，每次缩小尺寸场）：
  *      a. 以当前缩放因子重新离散曲线
  *      b. 逐曲面尝试 4 种算法，每种算法后检测面内相交
@@ -161,8 +161,8 @@ static bool generate_surface_mesh_api(
 
     // ------------------------------------------------------------------
     // 3. 主循环：生成面网格，失败时缩小尺寸场重试
-    //    每次重离散后都执行端点去重 + 绕环检测（预处理），
-    //    绕环检测失败视为模型不合法，立即终止。
+    //    每次重离散后都执行端点去重 + 绕环检测 + 边界自交检查。
+    //    若预处理失败，则视为当前离散精度不足，继续缩小尺寸场重试。
     // ------------------------------------------------------------------
     double current_scale  = 1.0;
     const int max_retries = params.max_scale_retries;
@@ -199,15 +199,31 @@ static bool generate_surface_mesh_api(
             if (!res.ok) {
                 std::cerr << "[API] Face " << i
                           << " loop detection FAILED: " << res.message
-                          << " -- model is invalid, aborting.\n";
+                          << " -- preprocessing failed.\n";
                 loop_ok = false;
                 break;
             }
             // detect_loops 已就地修改 sf_boundary[i] 的端点坐标（写回规范值），无需额外赋值
-        }
-        if (!loop_ok) return false;
 
-        std::cout << "[API] Loop detection passed for all "
+            if (!surface_mesh_utils::check_boundary_self_intersection(sf_boundary[i])) {
+                std::cerr << "[API] Face " << i
+                          << " boundary self-intersection check FAILED"
+                          << " -- preprocessing failed.\n";
+                loop_ok = false;
+                break;
+            }
+        }
+        if (!loop_ok) {
+            if (attempt < max_retries) {
+                std::cout << "[API] Preprocess failed, will retry with smaller size.\n";
+                continue;
+            } else {
+                std::cerr << "[API] All retries exhausted; preprocessing failed.\n";
+                return false;
+            }
+        }
+
+        std::cout << "[API] Preprocess passed for all "
                   << Geo.surfaces_.size() << " surfaces (attempt " << attempt << ").\n";
 
         // 逐曲面生成面网格

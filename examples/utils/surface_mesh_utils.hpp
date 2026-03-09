@@ -8,6 +8,7 @@
  * 所有实现目前为框架骨架（stub），具体逻辑待后续完善（标有 TODO）。
  */
 
+#include "geometry_intersection_utils.hpp"
 #include "tiger.h"
 
 #include <iostream>
@@ -45,13 +46,35 @@ struct SurfaceMeshAPIParams {
 inline bool check_face_self_intersection(const TiGER::SurfaceMesh& mesh)
 {
     if (mesh.tris.empty()) return false;
-    // TODO: 调用 TiGER 面内相交检测 API
-    // 暂时仅以网格非空作为"合法"的占位判断
-    
+    TiGER::discrete_geometry_repair::IntersectionInfo int_info;
+    TiGER::discrete_geometry_repair::TGrid_IntersectionCheck(mesh, int_info);
+    return int_info.int_pairs.empty();
+}
 
+/**
+ * @brief 边界线自相交检测：检测单个曲面绕环后的边界线网格是否存在自相交
+ *
+ * @param boundaries 单个曲面的边界线网格列表
+ * @param tol        线段判交容差
+ * @return true = 合法（无自相交），false = 存在线段交叉或重叠
+ */
+inline bool check_boundary_self_intersection(const std::vector<TiGER::LineMesh>& boundaries,
+                                             const double tol = 1e-8)
+{
+    if (boundaries.empty()) return false;
 
+    const std::vector<geometry_intersection_utils::SegmentRef> segments =
+        geometry_intersection_utils::collect_segments(boundaries);
+    if (segments.empty()) return false;
 
-    (void)mesh;
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        for (std::size_t j = i + 1; j < segments.size(); ++j) {
+            if (geometry_intersection_utils::segments_intersect_improperly(
+                    segments[i], segments[j], tol)) {
+                return false;
+            }
+        }
+    }
     return true;
 }
 
@@ -66,12 +89,11 @@ inline bool check_face_self_intersection(const TiGER::SurfaceMesh& mesh)
 inline bool check_total_intersection(const TiGER::SurfaceMesh& mesh)
 {
     if (mesh.tris.empty()) return false;
-    // TODO: 调用 TiGER 面相交检测 API
-    // 暂时仅以网格非空作为"合法"的占位判断
-
-    
-    (void)mesh;
-    return true;
+    // 直接调用 TiGER 面相交检测 API
+    TiGER::discrete_geometry_repair::IntersectionInfo int_info;
+    TiGER::discrete_geometry_repair::TGrid_IntersectionCheck(mesh, int_info);
+    // 若检测到相交三角形对，则认为存在面间相交
+    return int_info.int_pairs.empty();
 }
 
 // ============================================================
