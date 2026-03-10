@@ -67,9 +67,9 @@ TEST_CASE("endpoint dedup unit", "[dedup][unit]")
 			  << "  merges=" << res.dedup.num_merges
 			  << "  loops=" << res.loops.size() << "\n";
 		for (const auto& mr : res.dedup.merge_log) {
-			log_f << "  merge: lm" << mr.lm_a << (mr.is_front_a ? "[front]" : "[back] ")
+			log_f << "  merge: lm" << mr.lm_a << "[pt" << mr.pt_a << "]"
 				  << " (" << mr.coord_a[0] << ", " << mr.coord_a[1] << ", " << mr.coord_a[2] << ")"
-				  << "  <-->  lm" << mr.lm_b << (mr.is_front_b ? "[front]" : "[back] ")
+				  << "  <-->  lm" << mr.lm_b << "[pt" << mr.pt_b << "]"
 				  << " (" << mr.coord_b[0] << ", " << mr.coord_b[1] << ", " << mr.coord_b[2] << ")"
 				  << "  dist=" << mr.dist << "\n";
 		}
@@ -195,9 +195,9 @@ TEST_CASE("tiger dedup loop check", "[dedup][loop][ship]")
 				  << "  eps=" << res.dedup.merge_tol_used
 				  << "  pts=" << res.dedup.canonical_coords.size() << "\n";
 			for (const auto& mr : res.dedup.merge_log) {
-				log_f << "  merge: lm" << mr.lm_a << (mr.is_front_a ? "[front]" : "[back] ")
+				log_f << "  merge: lm" << mr.lm_a << "[pt" << mr.pt_a << "]"
 					  << " (" << mr.coord_a[0] << ", " << mr.coord_a[1] << ", " << mr.coord_a[2] << ")"
-					  << "  <-->  lm" << mr.lm_b << (mr.is_front_b ? "[front]" : "[back] ")
+					  << "  <-->  lm" << mr.lm_b << "[pt" << mr.pt_b << "]"
 					  << " (" << mr.coord_b[0] << ", " << mr.coord_b[1] << ", " << mr.coord_b[2] << ")"
 					  << "  dist=" << mr.dist << "\n";
 			}

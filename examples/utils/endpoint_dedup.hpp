@@ -8,13 +8,13 @@
  * 被描述为坐标极近但数值上不完全相同的两个点。这导致后续绕环 DFS 无法正确成环。
  *
  * 核心策略：
- *   - 对 LineMesh 端点（coord.front() / coord.back()）做全量配对检测，
- *     包括同一条 LineMesh 的首尾（自闭合曲线识别依赖于此）；
- *   - 采用自适应阈值 eps = min_segment_length × 1e-2，而非固定常数；
+ *   - 对 boundaries 中所有 LineMesh 的全部 coord（非只有首尾端点）做全量去重；
+ *   - 采用自适应阈值 eps = min_segment_length × 0.1，基于网格哈希实现近邻搜索（O(M) 均摊）；
  *     理由：自闭合曲线首尾距离 ≈ OCC 浮点噪声（~1e-9），远小于 eps；
- *           开放曲线首尾在几何意义上相距 >> eps，不会误合并。
- *   - 用 Union-Find 聚类后写回 LineMesh，保证共享顶点坐标完全一致。
- *   - 之后直接基于端点拓扑运行 DFS 寻环（改编自 examples/samples/loop.cpp）。
+ *           相距 >> eps 的点不会被误合并。
+ *   - 用 Union-Find 聚类后写回所有 LineMesh 的全部 coord（规范坐标全局一致）。
+ *   - 对每条 LineMesh 的 segments（或隐式顺序边）建段级拓扑边，DFS 寻环。
+ *   - 每个环对应一条 LineMesh（loops_lm），含按绕环顺序排列的规范点坐标。
  */
 
 #include "tiger.h"
@@ -25,6 +25,7 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <set>
 #include <sstream>
@@ -80,28 +81,27 @@ struct UnionFind {
 /**
  * @brief dedupe_endpoints() 的返回值。
  *
- * 端点编码约定（与 boundaries 的下标对应）：
- *   canonical_id[2*i]   = boundaries[i].coord.front() 的规范点 ID
- *   canonical_id[2*i+1] = boundaries[i].coord.back()  的规范点 ID
+ * canonical_id_map[i][j] = boundaries[i].coord[j] 经去重后的规范点 ID。
+ * canonical_coords[id]   = 规范点 ID 对应的 3D 坐标。
  */
-/// 一次端点合并的详细记录
+/// 一次点合并的详细记录
 struct MergeRecord {
-    int    lm_a;       ///< 端点 A 所在的 LineMesh 下标
-    bool   is_front_a; ///< true = coord.front()，false = coord.back()
-    int    lm_b;       ///< 端点 B 所在的 LineMesh 下标
-    bool   is_front_b;
+    int    lm_a;  ///< 点 A 所在的 LineMesh 下标
+    int    pt_a;  ///< 点 A 在 boundaries[lm_a].coord 中的下标
+    int    lm_b;  ///< 点 B 所在的 LineMesh 下标
+    int    pt_b;  ///< 点 B 在 boundaries[lm_b].coord 中的下标
     std::array<double, 3> coord_a; ///< 原始坐标 A
     std::array<double, 3> coord_b; ///< 原始坐标 B
     double dist;                   ///< 两点距离
 };
 
 struct DedupeResult {
-    std::vector<int>                       canonical_id;     ///< 每个端点对应的规范点 ID
+    std::vector<std::vector<int>>          canonical_id_map; ///< [lm_idx][pt_idx] → 规范点 ID
     std::vector<std::array<double, 3>>     canonical_coords; ///< 规范点坐标（去重后唯一）
     double                                 merge_tol_used = 0.0; ///< 实际使用的合并阈值
     int                                    num_merges     = 0;   ///< 发生合并的配对数
-    int                                    num_endpoints  = 0;   ///< 合并前端点总数 (= 2N)
-    std::vector<MergeRecord>               merge_log;        ///< 每次实际合并的详情
+    int                                    num_endpoints  = 0;   ///< 合并前点总数（所有 coord 之和）
+    std::vector<MergeRecord>               merge_log;            ///< 每次实际合并的详情
 };
 
 // ================================================================
@@ -109,109 +109,160 @@ struct DedupeResult {
 // ================================================================
 
 /**
- * @brief 对一组 LineMesh 的端点进行自适应精准合并。
+ * @brief 对一组 LineMesh 的所有坐标点进行自适应精准合并。
  *
- * 对所有端点（包括同一条 LineMesh 的首尾）做全量配对检测。
- * 自闭合曲线（如整圆、整椭圆）的首尾距离 ≈ OCC 浮点噪声，会被合并为同一规范点，
- * 后续 detect_loops 步骤2a 依赖此行为来识别自闭合环。
- * 开放曲线首尾距离在几何意义上 >> eps，不会被误合并。
- * 合并后将规范坐标写回 LineMesh 的 coord.front() / coord.back()，
- * 保证后续拓扑建图时共享顶点坐标完全一致。
+ * 对 boundaries 中每条 LineMesh 的全部 coord 做全量去重（不只是首尾端点）。
+ * 不同 LineMesh 在几何上共享的顶点（如曲线交汇处的近重点）会被合并为同一规范点。
+ * 自闭合曲线（如整圆）首尾 ≈ 同一点，去重后得到相同规范 ID，其各段在拓扑图中
+ * 自然形成闭合回路，DFS 可直接找到该环。
  *
- * @param[in,out] boundaries  当前面的边界 LineMesh 列表（端点将被就地修改）
+ * 算法：以 eps 为格子大小的网格哈希 + Union-Find，平均 O(M) 复杂度，
+ * 其中 M 为所有 LineMesh 的 coord 总数。
+ *
+ * @param[in,out] boundaries  边界 LineMesh 列表（所有 coord 将被就地修改为规范坐标）
  * @return DedupeResult       合并元信息
  */
 inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
 {
     DedupeResult result;
     const int N = static_cast<int>(boundaries.size());
-    result.num_endpoints = 2 * N;
     if (N == 0)
         return result;
 
-    // ---- 步骤 1：计算自适应阈值 ----
-    //
-    // eps = d_min_seg * 0.1
-    //
-    // d_min_seg = 当前面所有 LineMesh 内相邻点的最短距离（即最短离散线段长度）。
-    double d_min_seg = std::numeric_limits<double>::max();
-    for (const auto& lm : boundaries) {
-        for(const auto& seg : lm.segments){
-            arrayd3 a = lm.coord[seg[0]];
-            arrayd3 b = lm.coord[seg[1]];
-            const double dx = b[0] - a[0];
-            const double dy = b[1] - a[1];
-            const double dz = b[2] - a[2];
-            const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
-            if (d > 0.0 && d < d_min_seg)
-                d_min_seg = d;
+    // ---- 步骤 1：构建平坦坐标表（flat_pts）及逆映射 ----
+    std::vector<int> offset(N + 1, 0);
+    for (int i = 0; i < N; ++i)
+        offset[i + 1] = offset[i] + static_cast<int>(boundaries[i].coord.size());
+    const int total_pts = offset[N];
+    result.num_endpoints = total_pts;
+    if (total_pts == 0)
+        return result;
+
+    std::vector<std::array<double, 3>> flat_pts(total_pts);
+    std::vector<int>                   flat_to_lm(total_pts);
+    std::vector<int>                   flat_to_pt(total_pts);
+    for (int i = 0; i < N; ++i) {
+        for (int j = 0; j < static_cast<int>(boundaries[i].coord.size()); ++j) {
+            const int fi   = offset[i] + j;
+            flat_pts[fi]   = boundaries[i].coord[j];
+            flat_to_lm[fi] = i;
+            flat_to_pt[fi] = j;
         }
     }
-    // 回退：所有 LineMesh 都只有单点（不正常情况），给一个安全默认值
+
+    // ---- 步骤 2：计算自适应阈值 eps = d_min_seg * 0.1 ----
+    double d_min_seg = std::numeric_limits<double>::max();
+    for (int i = 0; i < N; ++i) {
+        const auto& lm = boundaries[i];
+        if (!lm.segments.empty()) {
+            for (const auto& seg : lm.segments) {
+                const auto& a  = lm.coord[seg[0]];
+                const auto& b  = lm.coord[seg[1]];
+                const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+                const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if (d > 0.0 && d < d_min_seg)
+                    d_min_seg = d;
+            }
+        } else {
+            for (std::size_t k = 1; k < lm.coord.size(); ++k) {
+                const auto& a  = lm.coord[k - 1];
+                const auto& b  = lm.coord[k];
+                const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+                const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if (d > 0.0 && d < d_min_seg)
+                    d_min_seg = d;
+            }
+        }
+    }
     if (d_min_seg == std::numeric_limits<double>::max() || d_min_seg <= 0.0)
         d_min_seg = 1.0;
+    const double eps      = d_min_seg * 0.1;
+    result.merge_tol_used = eps;
 
-    const double eps       = d_min_seg * 0.1;
-    result.merge_tol_used  = eps;
-
-    // ---- 步骤 2：收集所有端点（编码 2*i = front, 2*i+1 = back） ----
-    std::vector<std::array<double, 3>> endpoints(2 * N);
-    for (int i = 0; i < N; ++i) {
-        endpoints[2 * i]     = boundaries[i].coord.front();
-        endpoints[2 * i + 1] = boundaries[i].coord.back();
+    // ---- 步骤 3：网格哈希 + Union-Find 聚类（O(M) 平均）----
+    // 以 eps 为格子大小，对每个点检查相邻 3×3×3 = 27 个格子中的近邻点
+    struct GridKey {
+        std::int64_t ix, iy, iz;
+        bool operator==(const GridKey& o) const {
+            return ix == o.ix && iy == o.iy && iz == o.iz;
+        }
+    };
+    struct GridKeyHash {
+        std::size_t operator()(const GridKey& k) const {
+            std::size_t h = 0;
+            auto combine = [&](std::int64_t v) {
+                h ^= std::hash<std::int64_t>{}(v) + 0x9e3779b9ull + (h << 6) + (h >> 2);
+            };
+            combine(k.ix); combine(k.iy); combine(k.iz);
+            return h;
+        }
+    };
+    const double inv_eps = 1.0 / eps;
+    std::unordered_map<GridKey, std::vector<int>, GridKeyHash> grid;
+    grid.reserve(static_cast<std::size_t>(total_pts) * 2);
+    for (int i = 0; i < total_pts; ++i) {
+        const auto& p = flat_pts[i];
+        grid[{static_cast<std::int64_t>(std::floor(p[0] * inv_eps)),
+              static_cast<std::int64_t>(std::floor(p[1] * inv_eps)),
+              static_cast<std::int64_t>(std::floor(p[2] * inv_eps))}]
+            .push_back(i);
     }
 
-    // ---- 步骤 3：全量端点配对 + Union-Find 聚类 ----
-    // 包括同一条 LineMesh 的首尾（自闭合曲线首尾 ≈ 0，会被正确合并）
-    // O(N^2)，N 通常 < 100，完全可接受
-    UnionFind uf(2 * N);
-    for (int i = 0; i < 2 * N; ++i) {
-        for (int j = i + 1; j < 2 * N; ++j) {
-            const double dx   = endpoints[i][0] - endpoints[j][0];
-            const double dy   = endpoints[i][1] - endpoints[j][1];
-            const double dz   = endpoints[i][2] - endpoints[j][2];
-            const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-
-            if (dist < eps) {
-                if (!uf.same(i, j)) {
+    UnionFind uf(total_pts);
+    for (int i = 0; i < total_pts; ++i) {
+        const auto& p = flat_pts[i];
+        const std::int64_t cx = static_cast<std::int64_t>(std::floor(p[0] * inv_eps));
+        const std::int64_t cy = static_cast<std::int64_t>(std::floor(p[1] * inv_eps));
+        const std::int64_t cz = static_cast<std::int64_t>(std::floor(p[2] * inv_eps));
+        for (std::int64_t ddx = -1; ddx <= 1; ++ddx)
+        for (std::int64_t ddy = -1; ddy <= 1; ++ddy)
+        for (std::int64_t ddz = -1; ddz <= 1; ++ddz) {
+            auto it = grid.find({cx + ddx, cy + ddy, cz + ddz});
+            if (it == grid.end()) continue;
+            for (int j : it->second) {
+                if (j <= i) continue;
+                const double dx   = p[0] - flat_pts[j][0];
+                const double dy   = p[1] - flat_pts[j][1];
+                const double dz   = p[2] - flat_pts[j][2];
+                const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist < eps && !uf.same(i, j)) {
                     uf.unite(i, j);
-                    ++ result.num_merges;
-                    MergeRecord rec;
-                    rec.lm_a       = i / 2;
-                    rec.is_front_a = (i % 2 == 0);
-                    rec.lm_b       = j / 2;
-                    rec.is_front_b = (j % 2 == 0);
-                    rec.coord_a    = endpoints[i];
-                    rec.coord_b    = endpoints[j];
-                    rec.dist       = dist;
-                    result.merge_log.push_back(rec);
+                    ++result.num_merges;
+                    result.merge_log.push_back(
+                        {flat_to_lm[i], flat_to_pt[i],
+                         flat_to_lm[j], flat_to_pt[j],
+                         flat_pts[i], flat_pts[j], dist});
                 }
             }
         }
     }
 
-    // ---- 步骤 4：分配规范 ID（组内第一个成员的坐标作为代表） ----
+    // ---- 步骤 4：分配规范 ID（组内首个成员的坐标作为代表） ----
     std::unordered_map<int, int> root_to_cid;
-    result.canonical_id.resize(2 * N);
-    for (int i = 0; i < 2 * N; ++i) {
-        const int root = uf.find(i);
+    result.canonical_id_map.resize(N);
+    for (int i = 0; i < N; ++i)
+        result.canonical_id_map[i].resize(
+            static_cast<std::size_t>(boundaries[i].coord.size()));
+    for (int fi = 0; fi < total_pts; ++fi) {
+        const int root = uf.find(fi);
         auto      it   = root_to_cid.find(root);
+        int       cid;
         if (it == root_to_cid.end()) {
-            const int cid = static_cast<int>(result.canonical_coords.size());
-            result.canonical_coords.push_back(endpoints[i]);
-            root_to_cid[root]     = cid;
-            result.canonical_id[i] = cid;
+            cid = static_cast<int>(result.canonical_coords.size());
+            result.canonical_coords.push_back(flat_pts[fi]);
+            root_to_cid[root] = cid;
         } else {
-            result.canonical_id[i] = it->second;
+            cid = it->second;
         }
+        result.canonical_id_map[flat_to_lm[fi]][flat_to_pt[fi]] = cid;
     }
 
-    // ---- 步骤 5：将规范坐标写回 LineMesh 端点 ----
+    // ---- 步骤 5：将规范坐标写回所有 LineMesh 的全部 coord ----
     for (int i = 0; i < N; ++i) {
-        boundaries[i].coord.front() =
-            result.canonical_coords[result.canonical_id[2 * i]];
-        boundaries[i].coord.back() =
-            result.canonical_coords[result.canonical_id[2 * i + 1]];
+        for (int j = 0; j < static_cast<int>(boundaries[i].coord.size()); ++j) {
+            boundaries[i].coord[j] =
+                result.canonical_coords[result.canonical_id_map[i][j]];
+        }
     }
 
     return result;
@@ -355,27 +406,26 @@ inline bool get_all_loops(
 struct LoopDetectionResult {
     bool                               ok      = false;
     std::string                        message;
-    DedupeResult                       dedup;  ///< 去重元信息
-    std::vector<Eigen::Vector2i>       topo;   ///< 去重后的拓扑边列表
-    std::vector<std::vector<int>>      loops;  ///< 找到的所有闭环（规范点 ID）
-    std::vector<int>                   dangling_edge_indices; ///< 未被任何环覆盖的拓扑边下标（空则全部成环）
+    DedupeResult                       dedup;           ///< 去重元信息
+    std::vector<Eigen::Vector2i>       topo;            ///< 去重后的段级拓扑边列表
+    std::vector<std::vector<int>>      loops;           ///< 找到的所有闭环（规范点 ID 序列）
+    std::vector<TiGER::LineMesh>       loops_lm;        ///< 每个闭环按绕环顺序拼成的 LineMesh
+    std::vector<int>                   dangling_edge_indices; ///< 未被任何环覆盖的段级拓扑边下标
     std::vector<TiGER::LineMesh>*      boundaries = nullptr; ///< 对应的原边界线，非 owning
 };
 
 /**
- * @brief 端点去重 + 绕环检测 完整流水线。
+ * @brief 全量点去重 + 段级拓扑 + 绕环检测 完整流水线。
  *
  * 调用方只需传入一个面的边界 LineMesh 列表，函数将：
- *   1. 自适应合并近重端点（就地修改 boundaries 的首尾坐标）；
- *   2. 枚举 boundaries：自闭合曲线直接入环，其余构建端点拓扑边；
- *   3. DFS 在开放链边上提取所有闭环（追加到 loops）；
- *   4. 悬挂边检测：确保所有开放链边均已被某个闭环覆盖。
+ *   1. 对所有 LineMesh 的全部 coord 做自适应全量去重（就地修改 boundaries 的 coord）；
+ *   2. 对每条 LineMesh 的 segments（或隐式顺序边）建段级拓扑边；
+ *      自闭合曲线（首尾规范 ID 相同）的各段在图中自然形成回路，不再特殊处理；
+ *   3. DFS 在点级拓扑图上提取所有闭环（loops）；
+ *   4. 悬挂边检测：确保所有段级拓扑边均已被某个闭环覆盖；
+ *   5. 为每个闭环按绕环顺序构建对应的 LineMesh（loops_segments）。
  *
- * 自闭合曲线场景：圆、椭圆等单曲线边界，OCC 拓扑将其首尾描述为同一顶点，
- * 或离散后 coord.front() ≈ coord.back() 被合并为同一规范点。
- * 这类曲线本身即为完整闭合环，以单节点列表 {id} 存入 loops，不参与 DFS。
- *
- * @param[in,out] boundaries 边界 LineMesh（端点坐标将被就地修改）
+ * @param[in,out] boundaries 边界 LineMesh（coord 将被就地修改为规范坐标）
  * @return LoopDetectionResult
  */
 inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries)
@@ -383,44 +433,58 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
     LoopDetectionResult result;
     result.boundaries = &boundaries;
 
-
     if (boundaries.empty()) {
         result.message = "empty boundaries";
         return result;
     }
 
-    // 1) 端点去重
+    // 1) 全量点去重
     result.dedup = dedupe_endpoints(boundaries);
 
-    // 2) 枚举 boundaries 构建拓扑边：自闭合曲线（首尾规范 ID 相同）直接入环，跳过建边。
+    // 2) 枚举每条 LineMesh 的各个段，建段级拓扑边（规范 ID 级，自动去重）
     const int N = static_cast<int>(boundaries.size());
+    std::set<std::pair<int, int>> seen_topo_edges;
     for (int i = 0; i < N; ++i) {
-        const int a = result.dedup.canonical_id[2 * i];
-        const int b = result.dedup.canonical_id[2 * i + 1];
-        if (a == b) {
-            result.loops.push_back({a});
-            continue;
+        const auto& lm     = boundaries[i];
+        const auto& id_map = result.dedup.canonical_id_map[i];
+        if (id_map.empty()) continue;
+
+        auto add_edge = [&](int a, int b) {
+            if (a == b) return;
+            const auto key = std::make_pair(std::min(a, b), std::max(a, b));
+            if (seen_topo_edges.insert(key).second)
+                result.topo.emplace_back(a, b);
+        };
+
+        if (!lm.segments.empty()) {
+            for (const auto& seg : lm.segments) {
+                const int s0 = seg[0], s1 = seg[1];
+                if (s0 < 0 || s1 < 0 ||
+                    s0 >= static_cast<int>(id_map.size()) ||
+                    s1 >= static_cast<int>(id_map.size())) continue;
+                add_edge(id_map[s0], id_map[s1]);
+            }
+        } else {
+            for (int j = 1; j < static_cast<int>(id_map.size()); ++j)
+                add_edge(id_map[j - 1], id_map[j]);
         }
-        result.topo.emplace_back(a, b);
     }
 
     // 3) DFS 寻环
     const int num_nodes = static_cast<int>(result.dedup.canonical_coords.size());
     get_all_loops(num_nodes, result.topo, result.loops);
 
-    if (static_cast<int>(result.loops.size()) == 0) {
-        // DFS 未能从开放链中找到任何新环
+    if (result.loops.empty()) {
         result.message = "no loops found (graph may be disconnected or topology invalid)";
         return result;
     }
 
-    // 4) 悬挂边检测：确保每条开放链边（topo 中的边）都被某个 DFS 闭环覆盖。
-    //    单节点自闭合环（sz < 2）不参与开放链的覆盖关系，跳过。
+    // 4) 悬挂边检测：确保每条段级拓扑边都被某个 DFS 闭环覆盖
     {
         std::set<std::pair<int, int>> loop_edges;
         for (const auto& loop : result.loops) {
             const int sz = static_cast<int>(loop.size());
-            if (sz < 2) continue; // 自闭合环，跳过
+            if (sz < 2) continue;
             for (int k = 0; k < sz; ++k) {
                 const int u = loop[k];
                 const int v = loop[(k + 1) % sz];
@@ -437,15 +501,30 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
             std::ostringstream oss;
             oss << "dangling edge(s) detected: "
                 << result.dangling_edge_indices.size()
-                << " boundary curve(s) not part of any closed loop";
+                << " segment(s) not part of any closed loop";
             result.message = oss.str();
             return result; // ok remains false
         }
     }
 
+    // 5) 构建 loops_lm：每个环按绕环顺序拼成一条 LineMesh
+    result.loops_lm.resize(result.loops.size());
+    for (int li = 0; li < static_cast<int>(result.loops.size()); ++li) {
+        const auto& loop_nodes = result.loops[li];
+        TiGER::LineMesh lm;
+        const int sz = static_cast<int>(loop_nodes.size());
+        lm.coord.reserve(sz);
+        for (int vid : loop_nodes)
+            lm.coord.push_back(result.dedup.canonical_coords[vid]);
+        lm.segments.reserve(sz);
+        for (int k = 0; k < sz; ++k)
+            lm.segments.push_back({k, (k + 1) % sz});
+        result.loops_lm[li] = std::move(lm);
+    }
+
     std::ostringstream oss;
     oss << "ok | " << result.loops.size() << " loop(s) | "
-        << result.dedup.num_merges << " endpoint-pair(s) merged"
+        << result.dedup.num_merges << " point-pair(s) merged"
         << " | eps=" << result.dedup.merge_tol_used;
     result.ok      = true;
     result.message = oss.str();

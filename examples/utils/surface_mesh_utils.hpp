@@ -317,26 +317,25 @@ enum class LoopType {
 /**
  * @brief 在 UV 参数平面上识别内外环
  *
- * 对 detect_loops 返回的每个拓扑环，将其规范点坐标用连续投影链投影到
- * 曲面 UV 平面，用 Shoelace 公式计算有符号面积的绝对值。
- * UV 面积绝对值最大的环为外环，其余均为内环（孔洞）。
+ * 对 detect_loops 返回的每个拓扑环，将 loops_lm[li].coord（已按绕环顺序
+ * 排列的 3D 点序列）用连续投影链投影到曲面 UV 平面，用 Shoelace 公式计算
+ * 有符号面积。UV 面积绝对值最大的环为外环，其余均为内环（孔洞）。
  *
  * 适用前提：
- *   - readGeometry 保证单面最多一层嵌套（1 个外环 + 若干孔洞），
- *     不会出现多个独立外环或多层嵌套的情况。
- *   - detect_loops 已返回 ok=true（所有边均成环）。
+ *   - readGeometry 保证单面最多一层嵌套（1 个外环 + 若干孔洞）。
+ *   - detect_loops 已返回 ok=true（loops_segments 已填充）。
  *
- * @param res      detect_loops 的结果（loops 及 canonical_coords）
+ * @param res      detect_loops 的结果（含 loops_segments）
  * @param surface  几何曲面（用于 3D->UV 投影）
  * @param proj_eps 投影迭代容差
- * @return 与 res.loops 等长的类型列表；res.loops 为空时返回空列表
+ * @return 与 res.loops_lm 等长的类型列表；为空时返回空列表
  */
 inline std::vector<LoopType> classify_loop_orientations(
     const endpoint_dedup::LoopDetectionResult&      res,
     const std::shared_ptr<TiGER::GeometrySurface>&  surface,
     double                                          proj_eps = 1e-6)
 {
-    const int n_loops = static_cast<int>(res.loops.size());
+    const int n_loops = static_cast<int>(res.loops_lm.size());
     std::vector<LoopType> types(n_loops, LoopType::Unknown);
 
     if (!surface || !surface->projectFunction || n_loops == 0)
@@ -351,17 +350,16 @@ inline std::vector<LoopType> classify_loop_orientations(
 
     std::vector<double> signed_areas(n_loops, 0.0);
     for (int li = 0; li < n_loops; ++li) {
-        const auto& loop = res.loops[li];
-        if (static_cast<int>(loop.size()) < 3) continue;
+        const auto& lm = res.loops_lm[li];
+        if (static_cast<int>(lm.coord.size()) < 3) continue;
 
         // 连续投影链：每个节点用前一节点的 UV 结果作 hint
         std::vector<std::array<double, 2>> uvs;
-        uvs.reserve(loop.size());
+        uvs.reserve(lm.coord.size());
         std::array<double, 2> cur_hint = hint_center;
-        for (int vid : loop) {
+        for (const auto& pt : lm.coord) {
             std::array<double, 2> uv = {};
-            surface->projectFunction(
-                res.dedup.canonical_coords[vid], proj_eps, cur_hint, uv);
+            surface->projectFunction(pt, proj_eps, cur_hint, uv);
             uvs.push_back(uv);
             cur_hint = uv;
         }
@@ -378,7 +376,6 @@ inline std::vector<LoopType> classify_loop_orientations(
     }
 
     // 面积绝对值最大的环为外环，其余为内环（孔洞）。
-    // 前提：单面最多一层嵌套（1 个外环 + 若干孔洞），符合 readGeometry 的拓扑保证。
     int outer_idx = 0;
     for (int li = 1; li < n_loops; ++li) {
         if (std::fabs(signed_areas[li]) > std::fabs(signed_areas[outer_idx]))
@@ -386,10 +383,8 @@ inline std::vector<LoopType> classify_loop_orientations(
     }
 
     for (int li = 0; li < n_loops; ++li) {
-        if (static_cast<int>(res.loops[li].size()) < 3) {
-            // 自闭合单节点环：面积为 0，永远不会是 outer_idx。
-            // 唯一例外：整张面只有这一个环（如完整圆面），此时它必然是外环。
-            types[li] = (n_loops == 1) ? LoopType::Outer : LoopType::Inner;
+        if (static_cast<int>(res.loops_lm[li].coord.size()) < 3) {
+            types[li] = LoopType::Unknown;
             continue;
         }
         types[li] = (li == outer_idx) ? LoopType::Outer : LoopType::Inner;

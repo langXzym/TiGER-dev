@@ -15,6 +15,10 @@
 using vec2d = Eigen::Vector2d;
 using vec2i = Eigen::Vector2i;
 
+struct Args {
+    double JudgeIntersection_eps = 1e-6; // TODO: 需要调整
+};
+
 bool JudgeFrontIntersection(const Args& configure, const int& a_id,
                             const int& b_id, const int& c_id, const int& d_id,
                             const vec2d& a, const vec2d& b, const vec2d& c,
