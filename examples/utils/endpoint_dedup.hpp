@@ -131,25 +131,17 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
 
     // ---- 步骤 1：计算自适应阈值 ----
     //
-    // eps = d_min_seg * 1e-2
+    // eps = d_min_seg * 0.1
     //
     // d_min_seg = 当前面所有 LineMesh 内相邻点的最短距离（即最短离散线段长度）。
-    //
-    // 乘数选择依据（基于 crankcse_cf.stp 实测数据）：
-    //   - 典型 OCC 浮点噪声：~1e-19 ~ ~1e-16（机器精度 × 坐标量级）
-    //   - 实测最大 OCC 拓扑端点误差：~8.55e-7 m
-    //   - 该模型最短线段：~7e-4 m
-    //   - 实测最大比值：8.55e-7 / 7e-4 ≈ 1.2e-3
-    //
-    //   使用 1e-3 时 eps ≈ 7e-7 < 8.55e-7，存在漏合并风险；
-    //   使用 1e-2 时 eps ≈ 7e-6 >> 8.55e-7，有 ~8x 安全裕量，
-    //   同时仍有 eps / d_min_seg = 1% ≪ 1，不会误合并真实独立顶点。
     double d_min_seg = std::numeric_limits<double>::max();
     for (const auto& lm : boundaries) {
-        for (std::size_t k = 0; k + 1 < lm.coord.size(); ++k) {
-            const double dx = lm.coord[k + 1][0] - lm.coord[k][0];
-            const double dy = lm.coord[k + 1][1] - lm.coord[k][1];
-            const double dz = lm.coord[k + 1][2] - lm.coord[k][2];
+        for(const auto& seg : lm.segments){
+            arrayd3 a = lm.coord[seg[0]];
+            arrayd3 b = lm.coord[seg[1]];
+            const double dx = b[0] - a[0];
+            const double dy = b[1] - a[1];
+            const double dz = b[2] - a[2];
             const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
             if (d > 0.0 && d < d_min_seg)
                 d_min_seg = d;
@@ -223,34 +215,6 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
     }
 
     return result;
-}
-
-// ================================================================
-// 4. 拓扑边构建
-// ================================================================
-
-/**
- * @brief 从 DedupeResult 构造拓扑边列表。
- *
- * 每条 LineMesh → 一条无向边 (canonical_front_id, canonical_back_id)。
- * 退化情况（首尾合并到同一规范点的闭合单段曲线）将被跳过。
- *
- * @param dr  dedupe_endpoints() 的返回值
- * @param N   LineMesh 条数
- * @return    边列表（每条边 = Eigen::Vector2i）
- */
-inline std::vector<Eigen::Vector2i> build_topo_edges(const DedupeResult& dr, int N)
-{
-    std::vector<Eigen::Vector2i> topo;
-    topo.reserve(N);
-    for (int i = 0; i < N; ++i) {
-        const int a = dr.canonical_id[2 * i];
-        const int b = dr.canonical_id[2 * i + 1];
-        if (a == b)
-            continue; // 跳过自闭合曲线
-        topo.emplace_back(a, b);
-    }
-    return topo;
 }
 
 // ================================================================
@@ -395,6 +359,7 @@ struct LoopDetectionResult {
     std::vector<Eigen::Vector2i>       topo;   ///< 去重后的拓扑边列表
     std::vector<std::vector<int>>      loops;  ///< 找到的所有闭环（规范点 ID）
     std::vector<int>                   dangling_edge_indices; ///< 未被任何环覆盖的拓扑边下标（空则全部成环）
+    std::vector<TiGER::LineMesh>*      boundaries = nullptr; ///< 对应的原边界线，非 owning
 };
 
 /**
@@ -402,8 +367,7 @@ struct LoopDetectionResult {
  *
  * 调用方只需传入一个面的边界 LineMesh 列表，函数将：
  *   1. 自适应合并近重端点（就地修改 boundaries 的首尾坐标）；
- *   2a. 识别自闭合曲线（去重后首尾规范 ID 相同），直接作为独立闭环加入 loops；
- *   2b. 对其余开放曲线构建端点拓扑图；
+ *   2. 枚举 boundaries：自闭合曲线直接入环，其余构建端点拓扑边；
  *   3. DFS 在开放链边上提取所有闭环（追加到 loops）；
  *   4. 悬挂边检测：确保所有开放链边均已被某个闭环覆盖。
  *
@@ -417,6 +381,8 @@ struct LoopDetectionResult {
 inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries)
 {
     LoopDetectionResult result;
+    result.boundaries = &boundaries;
+
 
     if (boundaries.empty()) {
         result.message = "empty boundaries";
@@ -426,36 +392,23 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
     // 1) 端点去重
     result.dedup = dedupe_endpoints(boundaries);
 
-    // 2a) 识别自闭合曲线：去重后首尾规范 ID 相同，直接作为独立闭环
+    // 2) 枚举 boundaries 构建拓扑边：自闭合曲线（首尾规范 ID 相同）直接入环，跳过建边。
     const int N = static_cast<int>(boundaries.size());
     for (int i = 0; i < N; ++i) {
-        if (result.dedup.canonical_id[2 * i] == result.dedup.canonical_id[2 * i + 1])
-            result.loops.push_back({result.dedup.canonical_id[2 * i]});
-    }
-    const int n_self_closing = static_cast<int>(result.loops.size());
-
-    // 2b) 构建拓扑边（build_topo_edges 内部跳过自闭合边，仅保留开放链）
-    result.topo = build_topo_edges(result.dedup, N);
-
-    if (result.topo.empty()) {
-        // 所有边界曲线均已自闭合，拓扑合法
-        if (n_self_closing > 0) {
-            std::ostringstream oss;
-            oss << "ok | " << n_self_closing << " self-closing loop(s)"
-                << " | eps=" << result.dedup.merge_tol_used;
-            result.ok      = true;
-            result.message = oss.str();
-        } else {
-            result.message = "no valid topology edges after dedup";
+        const int a = result.dedup.canonical_id[2 * i];
+        const int b = result.dedup.canonical_id[2 * i + 1];
+        if (a == b) {
+            result.loops.push_back({a});
+            continue;
         }
-        return result;
+        result.topo.emplace_back(a, b);
     }
 
-    // 3) DFS 寻环（仅处理开放链边，向 result.loops 追加）
+    // 3) DFS 寻环
     const int num_nodes = static_cast<int>(result.dedup.canonical_coords.size());
     get_all_loops(num_nodes, result.topo, result.loops);
 
-    if (static_cast<int>(result.loops.size()) == n_self_closing) {
+    if (static_cast<int>(result.loops.size()) == 0) {
         // DFS 未能从开放链中找到任何新环
         result.message = "no loops found (graph may be disconnected or topology invalid)";
         return result;
