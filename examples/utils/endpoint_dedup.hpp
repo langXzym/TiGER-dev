@@ -159,7 +159,7 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
     if (d_min_seg == std::numeric_limits<double>::max() || d_min_seg <= 0.0)
         d_min_seg = 1.0;
 
-    const double eps       = d_min_seg * 1e-2;
+    const double eps       = d_min_seg * 0.1;
     result.merge_tol_used  = eps;
 
     // ---- 步骤 2：收集所有端点（编码 2*i = front, 2*i+1 = back） ----
@@ -247,7 +247,7 @@ inline std::vector<Eigen::Vector2i> build_topo_edges(const DedupeResult& dr, int
         const int a = dr.canonical_id[2 * i];
         const int b = dr.canonical_id[2 * i + 1];
         if (a == b)
-            continue; // 退化闭合曲线，跳过
+            continue; // 跳过自闭合曲线
         topo.emplace_back(a, b);
     }
     return topo;

@@ -58,46 +58,6 @@ static double estimate_model_diag(TiGER::Geometry& Geo)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-/**
- * @brief 将几何的所有曲线离散为线网格
- *
- * @param Geo      几何对象
- * @param size_fn  尺寸场
- * @param segments [out] 每条曲线对应的 LineMesh
- */
-static void discretize_all_curves(
-    TiGER::Geometry&            Geo,
-    const TiGER::SizingFunction& size_fn,
-    std::vector<TiGER::LineMesh>& segments)
-{
-    TiGER::CurveParameters cv_args;
-    segments.resize(Geo.curves_.size());
-    for (int i = 0; i < static_cast<int>(Geo.curves_.size()); ++i) {
-        TiGER::discretize_curve::PCurve_LGrid_Legacy(
-            Geo.curves_[i], size_fn, cv_args, segments[i]);
-    }
-}
-
-/**
- * @brief 根据拓扑关系为每个曲面收集边界线网格
- *
- * @param Geo        几何对象（含 topo_surf_to_curves_ 拓扑）
- * @param segments   已离散的曲线线网格列表
- * @param sf_boundary [out] 每个曲面对应的边界线网格列表
- */
-static void build_surface_boundaries(
-    TiGER::Geometry&                             Geo,
-    const std::vector<TiGER::LineMesh>&          segments,
-    std::vector<std::vector<TiGER::LineMesh>>&   sf_boundary)
-{
-    sf_boundary.assign(Geo.surfaces_.size(), {});
-    for (int i = 0; i < static_cast<int>(Geo.topo_surf_to_curves_.size()); ++i) {
-        for (int j : Geo.topo_surf_to_curves_[i]) {
-            sf_boundary[i].push_back(segments[j]);
-        }
-    }
-}
-
 static void save_face_meshes(const std::vector<TiGER::SurfaceMesh>& face_meshes,
                              const int attempt)
 {
@@ -197,10 +157,20 @@ static bool generate_surface_mesh_api(
 
         // 重新离散曲线
         std::vector<TiGER::LineMesh> segments;
-        discretize_all_curves(Geo, scaled_fn, segments);
+        TiGER::CurveParameters cv_args;
+        segments.resize(Geo.curves_.size());
+        for (int i = 0; i < static_cast<int>(Geo.curves_.size()); ++i) {
+            TiGER::discretize_curve::PCurve_LGrid_Legacy(
+                Geo.curves_[i], size_fn, cv_args, segments[i]);
+        }
 
         std::vector<std::vector<TiGER::LineMesh>> sf_boundary;
-        build_surface_boundaries(Geo, segments, sf_boundary);
+        sf_boundary.assign(Geo.surfaces_.size(), {});
+        for (int i = 0; i < static_cast<int>(Geo.topo_surf_to_curves_.size()); ++i) {
+            for (int j : Geo.topo_surf_to_curves_[i]) {
+                sf_boundary[i].push_back(segments[j]);
+            }
+        }
 
         // --------------------------------------------------------------
         // 预处理：端点去重 + 绕环检测（每一轮重离散后均需执行）
