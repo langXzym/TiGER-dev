@@ -5,11 +5,14 @@
 #include "surface_mesh_utils.hpp"
 #include "tiger.h"
 
+#include <direct.h>
 #include <array>
 #include <chrono>
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -36,16 +39,16 @@ auto find_first_existing_path(const std::vector<std::string>& candidates) -> std
  */
 static double estimate_model_diag(TiGER::Geometry& Geo)
 {
-    TiGER::CurveParameters cv_args;
     TiGER::SizingFunction huge_fn =
         [](const double&, const double&, const double&) { return 1e18; };
 
     std::array<double, 3> lo = { 1e300,  1e300,  1e300};
     std::array<double, 3> hi = {-1e300, -1e300, -1e300};
 
+    TiGER::CurveParameters cv_args;
     for (int i = 0; i < static_cast<int>(Geo.curves_.size()); ++i) {
         TiGER::LineMesh lm_tmp;
-        TiGER::discretize_curve::PCurve_LGrid_Legacy(
+        surface_mesh_utils::discretize_curve(
             Geo.curves_[i], huge_fn, cv_args, lm_tmp);
         for (const auto& pt : lm_tmp.coord) {
             for (int d = 0; d < 3; ++d) {
@@ -71,19 +74,24 @@ static void save_face_meshes(const std::vector<TiGER::SurfaceMesh>& face_meshes,
     }
 }
 
+static std::string ensure_loop_diag_log_path()
+{
+    const std::string log_dir = "../log";
+    _mkdir(log_dir.c_str());
+    return log_dir + "/surface_mesh_loop_fail.log";
+}
+
 /**
- * @brief 当 detect_loops 返回 ok=false 时，输出诊断信息并同步保存日志。
+ * @brief When detect_loops returns ok=false, print a short summary and append
+ *        a structured diagnostic report to a single log file.
  *
- * 输出内容：
- *   1. boundaries：每条原始 LineMesh 的 pts/segs 概况
- *   2. loops：已找到的闭环 pts/segs 概况
- *   3. dangling chains：悬挂链各节点坐标及分段长度
- *   4. gap analysis：每条悬挂链两端自由端，搜索全局最近邻，
- *      报告 gap 值、gap/eps 比率及建议的最小 eps；
- *      若最近邻也是另一条链的自由端，则标注"可能预期配对"。
- * 日志文件：debug_face_<face_idx>_loop_fail.log（同运行目录）
+ * Logging strategy:
+ *   1. Always write to examples/log/surface_mesh_loop_fail.log.
+ *   2. Append all retries from the same run into that single file.
+ *   3. Truncate the file on attempt 0 so old runs do not pollute new logs.
  */
 static void dump_loop_fail_diag(
+    int                                           attempt,
     int                                           face_idx,
     const std::vector<TiGER::LineMesh>&           boundary,
     const endpoint_dedup::LoopDetectionResult&    res)
@@ -91,58 +99,71 @@ static void dump_loop_fail_diag(
     std::ostringstream buf;
     const auto& coords = res.dedup.canonical_coords;
     const double eps   = res.dedup.merge_tol_used;
+    const std::string log_path = ensure_loop_diag_log_path();
 
-    buf << "[DBG] Face " << face_idx << " -- " << res.message << "\n";
-    buf << "[DBG]   eps=" << eps
-        << "  merges=" << res.dedup.num_merges
-        << "  total_pts=" << res.dedup.num_endpoints << "\n";
+    buf << "\n============================================================\n";
+    buf << "Surface Mesh Preprocess Diagnostic Log\n";
+    buf << "============================================================\n";
+    buf << "Attempt: " << attempt << "\n";
+    buf << "Face Index: " << face_idx << "\n";
+    buf << "Failure Reason: " << res.message << "\n";
+    buf << "Endpoint Merge Tolerance: " << eps << "\n";
+    buf << "Endpoint Merge Count: " << res.dedup.num_merges << "\n";
+    buf << "Canonical Node Count: " << res.dedup.num_endpoints << "\n";
 
-    // 1) boundaries
-    buf << "[DBG]   boundaries (" << boundary.size() << "):\n";
-    for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
-        const auto& lm = boundary[k];
-        buf << "[DBG]     boundary[" << k << "] pts=" << lm.coord.size()
-            << "  segs=" << lm.segments.size() << "\n";
-        for(auto seg : lm.segments) {
-            buf << "[DBG]         segments[" << "(" << lm.coord[seg[0]][0] << "," << lm.coord[seg[0]][1] << "," << lm.coord[seg[0]][2] << ")"
-                << " -> " << "(" << lm.coord[seg[1]][0] << "," << lm.coord[seg[1]][1] << "," << lm.coord[seg[1]][2] << ")"
-                << "]\n";
-        }
-    }
-
-    // 2) loops
-    buf << "[DBG]   loops (" << res.loops_lm.size() << "):\n";
-    for (int li = 0; li < static_cast<int>(res.loops_lm.size()); ++li) {
-        const auto& lm = res.loops_lm[li];
-        buf << "[DBG]     loop[" << li << "] pts=" << lm.coord.size()
-            << "  segs=" << lm.segments.size() << "\n";
-        for(auto seg : lm.segments) {
-            buf << "[DBG]         segments[" << "(" << lm.coord[seg[0]][0] << "," << lm.coord[seg[0]][1] << "," << lm.coord[seg[0]][2] << ")"
-                << " -> " << "(" << lm.coord[seg[1]][0] << "," << lm.coord[seg[1]][1] << "," << lm.coord[seg[1]][2] << ")"
-                << "]\n";
-        }
-    }
-
-    // 3) dangling chains
-    buf << "[DBG]   dangling chains (" << res.dangling_chains_lm.size() << "):\n";
-    for (int ci = 0; ci < static_cast<int>(res.dangling_chains_lm.size()); ++ci) {
-        const auto& lm = res.dangling_chains_lm[ci];
-        buf << "[DBG]     chain[" << ci << "] pts=" << lm.coord.size()
-            << "  segs=" << lm.segments.size() << "\n";
-        for (int ki = 0; ki < static_cast<int>(lm.coord.size()); ++ki) {
-            const auto& p = lm.coord[ki];
-            buf << "[DBG]       [" << ki << "] ("
+    auto dump_node_sequence = [&](const TiGER::LineMesh& lm, const char* indent) {
+        for (int ni = 0; ni < static_cast<int>(lm.coord.size()); ++ni) {
+            const auto& p = lm.coord[ni];
+            buf << indent << "node[" << ni << "] ("
                 << p[0] << "," << p[1] << "," << p[2] << ")";
-            if (ki > 0) {
-                const auto& q = lm.coord[ki - 1];
-                const double dx=p[0]-q[0], dy=p[1]-q[1], dz=p[2]-q[2];
-                buf << "  len=" << std::sqrt(dx*dx+dy*dy+dz*dz);
+            if (ni > 0) {
+                const auto& q = lm.coord[ni - 1];
+                const double dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+                buf << ", segment_length=" << std::sqrt(dx * dx + dy * dy + dz * dz);
             }
             buf << "\n";
         }
+    };
+
+    // 1) boundaries
+    buf << "\n1. Raw Boundaries (count=" << boundary.size() << ")\n";
+    for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
+        const auto& lm = boundary[k];
+        buf << "  boundary[" << k << "] points=" << lm.coord.size()
+            << ", segments=" << lm.segments.size() << "\n";
+        dump_node_sequence(lm, "    ");
     }
 
-    // 4) gap analysis
+    // 2) loops
+    buf << "\n2. Detected Loops (count=" << res.loops.size() << ")\n";
+    for (int li = 0; li < static_cast<int>(res.loops_lm.size()); ++li) {
+        const auto& lm = res.loops_lm[li];
+        buf << "  loop[" << li << "] points=" << lm.coord.size()
+            << ", segments=" << lm.segments.size() << "\n";
+        dump_node_sequence(lm, "    ");
+    }
+
+    // 3) dangling chains
+    buf << "\n3. Dangling Chains (count=" << res.dangling_chains_lm.size() << ")\n";
+    for (int ci = 0; ci < static_cast<int>(res.dangling_chains_lm.size()); ++ci) {
+        const auto& lm = res.dangling_chains_lm[ci];
+        buf << "  chain[" << ci << "] points=" << lm.coord.size()
+            << ", segments=" << lm.segments.size() << "\n";
+        dump_node_sequence(lm, "    ");
+    }
+
+    // 4) duplicate topo edges
+    buf << "\n4. Duplicate Topology Edges Dropped During Graph Build (count="
+        << res.duplicate_topo_edges.size() << ")\n";
+    for (int di = 0; di < static_cast<int>(res.duplicate_topo_edges.size()); ++di) {
+        const auto& dup = res.duplicate_topo_edges[di];
+        buf << "  duplicate[" << di << "] boundary=" << dup.boundary_idx
+            << ", segment=" << dup.segment_idx
+            << ", local=(" << dup.local_start << "," << dup.local_end << ")"
+            << ", canonical=(" << dup.canonical_a << "," << dup.canonical_b << ")\n";
+    }
+
+    // 5) gap analysis
     // 对每条悬挂链的两个自由端（chain[0] 和 chain.back()），在所有规范节点中
     // 搜索最近邻（排除自身所在链上的节点），报告间距与 eps 的关系。
     if (!res.dangling_chains.empty() && !coords.empty()) {
@@ -156,7 +177,7 @@ static void dump_loop_fail_diag(
                 free_ends.push_back({ch.back(), ci});
         }
 
-        buf << "[DBG]   gap analysis:\n";
+        buf << "\n5. Free-End Gap Analysis\n";
         for (const auto& fe : free_ends) {
             const auto& pa = coords[fe.node];
             double      min_dist = std::numeric_limits<double>::max();
@@ -185,26 +206,36 @@ static void dump_loop_fail_diag(
                 }
             }
 
-            buf << "[DBG]     chain[" << fe.chain << "] end node=" << fe.node
-                << " (" << pa[0] << "," << pa[1] << "," << pa[2] << ")"
-                << "  ->  nearest=" << nearest
-                << "  gap=" << min_dist
-                << "  gap/eps=" << (eps > 0.0 ? min_dist / eps : 0.0)
-                << "  eps_needed>=" << min_dist * 1.01;
+            buf << "  chain[" << fe.chain << "] free_end_node=" << fe.node
+                << ", coord=(" << pa[0] << "," << pa[1] << "," << pa[2] << ")"
+                << ", nearest_node=" << nearest
+                << ", gap=" << min_dist
+                << ", gap/eps=" << (eps > 0.0 ? min_dist / eps : 0.0)
+                << ", suggested_min_eps=" << min_dist * 1.01;
             if (pair_chain >= 0)
-                buf << "  [← chain[" << pair_chain << "] free-end, likely intended pair]";
+                buf << ", likely paired with chain[" << pair_chain << "] free end";
             buf << "\n";
         }
+    } else {
+        buf << "\n5. Free-End Gap Analysis\n";
+        buf << "  No dangling chains or canonical nodes. Analysis skipped.\n";
     }
 
-    // 同步输出到 stderr 和日志文件（examples/log/）
-    std::cerr << buf.str();
-    const std::string log_name =
-        "../../log/debug_face_" + std::to_string(face_idx) + "_loop_fail.log";
-    std::ofstream ofs(log_name);
+    // 控制台只输出摘要，完整内容写入统一日志文件。
+    std::cerr << "[API] Face " << face_idx
+              << " loop detection failed at attempt " << attempt << ": "
+              << res.message << "\n";
+    std::cerr << "[API] Diagnostic log written to: " << log_path << "\n";
+
+    const auto open_mode = (attempt == 0)
+        ? (std::ios::out | std::ios::trunc)
+        : (std::ios::out | std::ios::app);
+    std::ofstream ofs(log_path, open_mode);
     if (ofs) {
         ofs << buf.str();
-        std::cerr << "[DBG]   log -> " << log_name << "\n";
+        ofs.flush();
+    } else {
+        std::cerr << "[API] Failed to write diagnostic log: " << log_path << "\n";
     }
 }
 
@@ -297,11 +328,11 @@ static bool generate_surface_mesh_api(
         TiGER::CurveParameters cv_args;
         segments.resize(Geo.curves_.size());
         for (int i = 0; i < static_cast<int>(Geo.curves_.size()); ++i) {
-            TiGER::discretize_curve::PCurve_LGrid_Legacy(
+            surface_mesh_utils::discretize_curve(
                 Geo.curves_[i], scaled_fn, cv_args, segments[i]);
-            std::cout << "-----------------[API] Curve----------------- " << i << " discretized: ";
-            std::cout << segments[i].coord.size() << " pts, "
-                 << segments[i].segments.size() << " segs for curve " << i << "\n";
+            // std::cout << "-----------------[API] Curve----------------- " << i << " discretized: ";
+            // std::cout << segments[i].coord.size() << " pts, "
+            //      << segments[i].segments.size() << " segs for curve " << i << "\n";
         }
 
         std::vector<std::vector<TiGER::LineMesh>> sf_boundary;
@@ -323,7 +354,7 @@ static bool generate_surface_mesh_api(
                 std::cerr << "[API] Face " << i
                           << " loop detection FAILED: " << res.message
                           << " -- preprocessing failed.\n";
-                dump_loop_fail_diag(i, sf_boundary[i], res);
+                dump_loop_fail_diag(attempt, i, sf_boundary[i], res);
                 loop_ok = false;
                 break;
             }
@@ -479,7 +510,7 @@ TEST_CASE("surface mesh api", "[surface_mesh_api]")
 
     // API 参数
     surface_mesh_utils::SurfaceMeshAPIParams params;
-    params.max_scale_retries = 2;    // 失败后最多缩小尺寸场 2 次
+    params.max_scale_retries = 3;    // 失败后最多缩小尺寸场 3 次
     params.scale_factor      = 0.7;  // 每次缩小至 70%
     params.merge_tol         = 1e-6; // 合并容差
 

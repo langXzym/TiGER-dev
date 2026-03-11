@@ -392,4 +392,29 @@ inline std::vector<LoopType> classify_loop_orientations(
     return types;
 }
 
+/**
+ * @brief 离散单条曲线，并自动补全 segments = {0,1},{1,2},...,{n-2,n-1}
+ *
+ * PCurve_LGrid_Legacy 只填充 coord，不填充 segments。
+ * coord 本身按线上顺序排列，因此可直接逐段连接。
+ *
+ * @param curve   几何曲线对象
+ * @param size_fn 尺寸场函数
+ * @param out     [out] 输出线网格（coord + segments 均已填充）
+ */
+inline void discretize_curve(
+    const std::shared_ptr<TiGER::GeometryCurve>& curve,
+    const TiGER::SizingFunction&                 size_fn,
+    TiGER::CurveParameters&                      cv_args,
+    TiGER::LineMesh&                             out)
+{
+    TiGER::discretize_curve::PCurve_LGrid_Legacy(curve, size_fn, cv_args, out);
+
+    const int n = static_cast<int>(out.coord.size());
+    out.segments.clear();
+    out.segments.reserve(n > 1 ? n - 1 : 0);
+    for (int k = 0; k + 1 < n; ++k)
+        out.segments.push_back({k, k + 1});
+}
+
 } // namespace surface_mesh_utils

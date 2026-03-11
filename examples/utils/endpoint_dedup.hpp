@@ -164,6 +164,7 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
                     d_min_seg = d;
             }
         } else {
+            // segments是空的，是否会出问题？
             for (std::size_t k = 1; k < lm.coord.size(); ++k) {
                 const auto& a  = lm.coord[k - 1];
                 const auto& b  = lm.coord[k];
@@ -453,11 +454,21 @@ inline bool get_all_loops(
 // ================================================================
 
 /** @brief detect_loops() 的返回值 */
+struct DuplicateTopoEdgeRecord {
+    int boundary_idx = -1;
+    int segment_idx  = -1;
+    int local_start  = -1;
+    int local_end    = -1;
+    int canonical_a  = -1;
+    int canonical_b  = -1;
+};
+
 struct LoopDetectionResult {
     bool                               ok      = false;
     std::string                        message;
     DedupeResult                       dedup;           ///< 去重元信息
     std::vector<Eigen::Vector2i>       topo;            ///< 去重后的段级拓扑边列表
+    std::vector<DuplicateTopoEdgeRecord> duplicate_topo_edges; ///< 建图时被无向去重丢弃的重复边
     std::vector<std::vector<int>>      loops;           ///< 找到的所有闭环（规范点 ID 序列）
     std::vector<TiGER::LineMesh>       loops_lm;        ///< 每个闭环按绕环顺序拼成的 LineMesh
     /// 悬挂链：每条链为按延伸顺序排列的规范点 ID 序列（链端度为 1，内部度可 > 2）。
@@ -502,24 +513,30 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
         const auto& id_map = result.dedup.canonical_id_map[i];
         if (id_map.empty()) continue;
 
-        auto add_edge = [&](int a, int b) {
+        auto add_edge = [&](int a, int b, int segment_idx, int local_start, int local_end) {
             if (a == b) return;
             const auto key = std::make_pair(std::min(a, b), std::max(a, b));
-            if (seen_topo_edges.insert(key).second)
+            if (seen_topo_edges.insert(key).second) {
                 result.topo.emplace_back(a, b);
+            } else {
+                result.duplicate_topo_edges.push_back(
+                    {i, segment_idx, local_start, local_end, a, b});
+            }
         };
 
         if (!lm.segments.empty()) {
-            for (const auto& seg : lm.segments) {
+            for (int seg_idx = 0; seg_idx < static_cast<int>(lm.segments.size()); ++seg_idx) {
+                const auto& seg = lm.segments[seg_idx];
                 const int s0 = seg[0], s1 = seg[1];
                 if (s0 < 0 || s1 < 0 ||
                     s0 >= static_cast<int>(id_map.size()) ||
                     s1 >= static_cast<int>(id_map.size())) continue;
-                add_edge(id_map[s0], id_map[s1]);
+                add_edge(id_map[s0], id_map[s1], seg_idx, s0, s1);
             }
         } else {
+            // 目前可能是走到出现了问题，因为segments是空的。
             for (int j = 1; j < static_cast<int>(id_map.size()); ++j)
-                add_edge(id_map[j - 1], id_map[j]);
+                add_edge(id_map[j - 1], id_map[j], j - 1, j - 1, j);
         }
     }
 
@@ -532,7 +549,22 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
         return result;
     }
 
-    // 4) 悬挂边检测：get_all_loops 已将悬挂链写入 dangling_chains；构建对应 LineMesh
+    // 4) 无论最终是否因 dangling 失败，都先构建 loops_lm，便于诊断输出。
+    result.loops_lm.resize(result.loops.size());
+    for (int li = 0; li < static_cast<int>(result.loops.size()); ++li) {
+        const auto& loop_nodes = result.loops[li];
+        TiGER::LineMesh lm;
+        const int sz = static_cast<int>(loop_nodes.size());
+        lm.coord.reserve(sz);
+        for (int vid : loop_nodes)
+            lm.coord.push_back(result.dedup.canonical_coords[vid]);
+        lm.segments.reserve(sz);
+        for (int k = 0; k < sz; ++k)
+            lm.segments.push_back({k, (k + 1) % sz});
+        result.loops_lm[li] = std::move(lm);
+    }
+
+    // 5) 悬挂边检测：get_all_loops 已将悬挂链写入 dangling_chains；构建对应 LineMesh
     if (!result.dangling_chains.empty()) {
         result.dangling_chains_lm.resize(result.dangling_chains.size());
         for (int ci = 0; ci < static_cast<int>(result.dangling_chains.size()); ++ci) {
@@ -553,21 +585,6 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
             << " chain(s) not part of any closed loop";
         result.message = oss.str();
         return result; // ok remains false
-    }
-
-    // 5) 构建 loops_lm：每个环按绕环顺序拼成一条 LineMesh
-    result.loops_lm.resize(result.loops.size());
-    for (int li = 0; li < static_cast<int>(result.loops.size()); ++li) {
-        const auto& loop_nodes = result.loops[li];
-        TiGER::LineMesh lm;
-        const int sz = static_cast<int>(loop_nodes.size());
-        lm.coord.reserve(sz);
-        for (int vid : loop_nodes)
-            lm.coord.push_back(result.dedup.canonical_coords[vid]);
-        lm.segments.reserve(sz);
-        for (int k = 0; k < sz; ++k)
-            lm.segments.push_back({k, (k + 1) % sz});
-        result.loops_lm[li] = std::move(lm);
     }
 
     std::ostringstream oss;

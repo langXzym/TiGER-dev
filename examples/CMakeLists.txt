@@ -31,4 +31,4 @@ include(${CMAKE_SOURCE_DIR}/cmake/test_ship.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/test_base_remesh.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/test_dedup.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/test_surface_mesh_api.cmake)
-
+include(${CMAKE_SOURCE_DIR}/cmake/test_surface_mesh.cmake)
