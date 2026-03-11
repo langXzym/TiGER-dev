@@ -71,6 +71,143 @@ static void save_face_meshes(const std::vector<TiGER::SurfaceMesh>& face_meshes,
     }
 }
 
+/**
+ * @brief 当 detect_loops 返回 ok=false 时，输出诊断信息并同步保存日志。
+ *
+ * 输出内容：
+ *   1. boundaries：每条原始 LineMesh 的 pts/segs 概况
+ *   2. loops：已找到的闭环 pts/segs 概况
+ *   3. dangling chains：悬挂链各节点坐标及分段长度
+ *   4. gap analysis：每条悬挂链两端自由端，搜索全局最近邻，
+ *      报告 gap 值、gap/eps 比率及建议的最小 eps；
+ *      若最近邻也是另一条链的自由端，则标注"可能预期配对"。
+ * 日志文件：debug_face_<face_idx>_loop_fail.log（同运行目录）
+ */
+static void dump_loop_fail_diag(
+    int                                           face_idx,
+    const std::vector<TiGER::LineMesh>&           boundary,
+    const endpoint_dedup::LoopDetectionResult&    res)
+{
+    std::ostringstream buf;
+    const auto& coords = res.dedup.canonical_coords;
+    const double eps   = res.dedup.merge_tol_used;
+
+    buf << "[DBG] Face " << face_idx << " -- " << res.message << "\n";
+    buf << "[DBG]   eps=" << eps
+        << "  merges=" << res.dedup.num_merges
+        << "  total_pts=" << res.dedup.num_endpoints << "\n";
+
+    // 1) boundaries
+    buf << "[DBG]   boundaries (" << boundary.size() << "):\n";
+    for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
+        const auto& lm = boundary[k];
+        buf << "[DBG]     boundary[" << k << "] pts=" << lm.coord.size()
+            << "  segs=" << lm.segments.size() << "\n";
+        for(auto seg : lm.segments) {
+            buf << "[DBG]         segments[" << "(" << lm.coord[seg[0]][0] << "," << lm.coord[seg[0]][1] << "," << lm.coord[seg[0]][2] << ")"
+                << " -> " << "(" << lm.coord[seg[1]][0] << "," << lm.coord[seg[1]][1] << "," << lm.coord[seg[1]][2] << ")"
+                << "]\n";
+        }
+    }
+
+    // 2) loops
+    buf << "[DBG]   loops (" << res.loops_lm.size() << "):\n";
+    for (int li = 0; li < static_cast<int>(res.loops_lm.size()); ++li) {
+        const auto& lm = res.loops_lm[li];
+        buf << "[DBG]     loop[" << li << "] pts=" << lm.coord.size()
+            << "  segs=" << lm.segments.size() << "\n";
+        for(auto seg : lm.segments) {
+            buf << "[DBG]         segments[" << "(" << lm.coord[seg[0]][0] << "," << lm.coord[seg[0]][1] << "," << lm.coord[seg[0]][2] << ")"
+                << " -> " << "(" << lm.coord[seg[1]][0] << "," << lm.coord[seg[1]][1] << "," << lm.coord[seg[1]][2] << ")"
+                << "]\n";
+        }
+    }
+
+    // 3) dangling chains
+    buf << "[DBG]   dangling chains (" << res.dangling_chains_lm.size() << "):\n";
+    for (int ci = 0; ci < static_cast<int>(res.dangling_chains_lm.size()); ++ci) {
+        const auto& lm = res.dangling_chains_lm[ci];
+        buf << "[DBG]     chain[" << ci << "] pts=" << lm.coord.size()
+            << "  segs=" << lm.segments.size() << "\n";
+        for (int ki = 0; ki < static_cast<int>(lm.coord.size()); ++ki) {
+            const auto& p = lm.coord[ki];
+            buf << "[DBG]       [" << ki << "] ("
+                << p[0] << "," << p[1] << "," << p[2] << ")";
+            if (ki > 0) {
+                const auto& q = lm.coord[ki - 1];
+                const double dx=p[0]-q[0], dy=p[1]-q[1], dz=p[2]-q[2];
+                buf << "  len=" << std::sqrt(dx*dx+dy*dy+dz*dz);
+            }
+            buf << "\n";
+        }
+    }
+
+    // 4) gap analysis
+    // 对每条悬挂链的两个自由端（chain[0] 和 chain.back()），在所有规范节点中
+    // 搜索最近邻（排除自身所在链上的节点），报告间距与 eps 的关系。
+    if (!res.dangling_chains.empty() && !coords.empty()) {
+        // 收集所有自由端 {node_id, chain_idx}
+        struct FreeEnd { int node; int chain; };
+        std::vector<FreeEnd> free_ends;
+        for (int ci = 0; ci < static_cast<int>(res.dangling_chains.size()); ++ci) {
+            const auto& ch = res.dangling_chains[ci];
+            free_ends.push_back({ch.front(), ci});
+            if (static_cast<int>(ch.size()) > 1)
+                free_ends.push_back({ch.back(), ci});
+        }
+
+        buf << "[DBG]   gap analysis:\n";
+        for (const auto& fe : free_ends) {
+            const auto& pa = coords[fe.node];
+            double      min_dist = std::numeric_limits<double>::max();
+            int         nearest  = -1;
+
+            // 遍历所有规范节点，排除自身链上的节点
+            const auto& same_chain = res.dangling_chains[fe.chain];
+            for (int j = 0; j < static_cast<int>(coords.size()); ++j) {
+                if (j == fe.node) continue;
+                // 跳过同一条链上的其他节点
+                if (std::find(same_chain.begin(), same_chain.end(), j)
+                        != same_chain.end()) continue;
+                const auto& pb = coords[j];
+                const double dx=pb[0]-pa[0], dy=pb[1]-pa[1], dz=pb[2]-pa[2];
+                const double d = std::sqrt(dx*dx+dy*dy+dz*dz);
+                if (d < min_dist) { min_dist = d; nearest = j; }
+            }
+            if (nearest < 0) continue;
+
+            // 检查最近邻是否也是某条链的自由端
+            int pair_chain = -1;
+            for (const auto& other : free_ends) {
+                if (other.node == nearest && other.chain != fe.chain) {
+                    pair_chain = other.chain;
+                    break;
+                }
+            }
+
+            buf << "[DBG]     chain[" << fe.chain << "] end node=" << fe.node
+                << " (" << pa[0] << "," << pa[1] << "," << pa[2] << ")"
+                << "  ->  nearest=" << nearest
+                << "  gap=" << min_dist
+                << "  gap/eps=" << (eps > 0.0 ? min_dist / eps : 0.0)
+                << "  eps_needed>=" << min_dist * 1.01;
+            if (pair_chain >= 0)
+                buf << "  [← chain[" << pair_chain << "] free-end, likely intended pair]";
+            buf << "\n";
+        }
+    }
+
+    // 同步输出到 stderr 和日志文件（examples/log/）
+    std::cerr << buf.str();
+    const std::string log_name =
+        "../../log/debug_face_" + std::to_string(face_idx) + "_loop_fail.log";
+    std::ofstream ofs(log_name);
+    if (ofs) {
+        ofs << buf.str();
+        std::cerr << "[DBG]   log -> " << log_name << "\n";
+    }
+}
+
 // ============================================================
 // 面网格生成 API 主流程
 // ============================================================
@@ -155,13 +292,16 @@ static bool generate_surface_mesh_api(
                 return size_fn(x, y, z) * sc;
             };
 
-        // 重新离散曲线
+        // 重新离散曲线（使用当前缩放后的尺寸场 scaled_fn）
         std::vector<TiGER::LineMesh> segments;
         TiGER::CurveParameters cv_args;
         segments.resize(Geo.curves_.size());
         for (int i = 0; i < static_cast<int>(Geo.curves_.size()); ++i) {
             TiGER::discretize_curve::PCurve_LGrid_Legacy(
-                Geo.curves_[i], size_fn, cv_args, segments[i]);
+                Geo.curves_[i], scaled_fn, cv_args, segments[i]);
+            std::cout << "-----------------[API] Curve----------------- " << i << " discretized: ";
+            std::cout << segments[i].coord.size() << " pts, "
+                 << segments[i].segments.size() << " segs for curve " << i << "\n";
         }
 
         std::vector<std::vector<TiGER::LineMesh>> sf_boundary;
@@ -183,6 +323,7 @@ static bool generate_surface_mesh_api(
                 std::cerr << "[API] Face " << i
                           << " loop detection FAILED: " << res.message
                           << " -- preprocessing failed.\n";
+                dump_loop_fail_diag(i, sf_boundary[i], res);
                 loop_ok = false;
                 break;
             }

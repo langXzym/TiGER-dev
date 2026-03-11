@@ -305,7 +305,7 @@ TEST_CASE("tiger 1.5 base", "[test_remesh]")
  * @brief [修复1] 自闭合曲线：单条首尾近重曲线应识别为 1 个自闭合环。
  *
  * 场景：圆弧/整圆离散后 coord.front() ≈ coord.back()（偏差 1e-10，远小于 eps）。
- * 期望：ok=true，loops.size()==1，dangling_edge_indices 为空。
+ * 期望：ok=true，loops.size()==1，dangling_chains 为空。
  */
 TEST_CASE("dedup: single self-closing curve", "[dedup][unit][self-closing]")
 {
@@ -325,14 +325,14 @@ TEST_CASE("dedup: single self-closing curve", "[dedup][unit][self-closing]")
     std::cout << "[self-closing] " << res.message << "\n";
     REQUIRE(res.ok);
     REQUIRE(res.loops.size() == 1);
-    REQUIRE(res.dangling_edge_indices.empty());
+    REQUIRE(res.dangling_chains.empty());
 }
 
 /**
  * @brief [修复1] 自闭合曲线 + 外开放链混合：1 自闭合环 + 1 三角外环 = 2 环。
  *
  * 场景：1 条整圆（孔）+ 3 条构成三角形外轮廓的开放链。
- * 期望：ok=true，loops.size()==2，dangling_edge_indices 为空。
+ * 期望：ok=true，loops.size()==2，dangling_chains 为空。
  */
 TEST_CASE("dedup: self-closing + open triangle", "[dedup][unit][self-closing]")
 {
@@ -358,14 +358,14 @@ TEST_CASE("dedup: self-closing + open triangle", "[dedup][unit][self-closing]")
               << "  loops=" << res.loops.size() << "\n";
     REQUIRE(res.ok);
     REQUIRE(res.loops.size() == 2);
-    REQUIRE(res.dangling_edge_indices.empty());
+    REQUIRE(res.dangling_chains.empty());
 }
 
 /**
  * @brief [修复3] 悬挂边检测：三角形 + 1 条悬挂边应返回 ok=false。
  *
  * 场景：4 条曲线，其中 3 条构成三角闭环，第 4 条从顶点 A 悬挂出去。
- * 期望：ok=false，dangling_edge_indices.size()==1。
+ * 期望：ok=false，dangling_chains.size()==1。
  */
 TEST_CASE("dedup: dangling edge detection", "[dedup][unit][dangling]")
 {
@@ -384,7 +384,7 @@ TEST_CASE("dedup: dangling edge detection", "[dedup][unit][dangling]")
 
     std::cout << "[dangling] " << res.message << "\n";
     REQUIRE_FALSE(res.ok);
-    REQUIRE(res.dangling_edge_indices.size() == 1);
+    REQUIRE(res.dangling_chains.size() == 1);
     // DFS 仍能找到三角环，只是整体 ok=false
     REQUIRE(!res.loops.empty());
 }

@@ -358,20 +358,29 @@ inline void dfs_loop_iterative(
 } // namespace detail
 
 /**
- * @brief 在给定拓扑图上寻找所有闭环。
+ * @brief 在给定拓扑图上寻找所有闭环，并收集悬挂链。
  *
  * 对应 loop.cpp 中的 GetAllLoop_noRecursion，但接口改为接受
  * std::vector<Eigen::Vector2i> 形式的边列表。
  *
- * @param num_nodes  节点总数（= DedupeResult::canonical_coords.size()）
- * @param topo       边列表
- * @param[out] loops 找到的所有闭环（节点 ID 序列）
+ * 悬挂链检测策略：
+ *   DFS 寻环时每找到一个环就将环上所有节点的 point_degree -= 2，
+ *   循环结束后 point_degree > 0 的节点即未被任何环完全消耗（悬挂结构）。
+ *   从 point_degree == 1 的节点（悬挂端点）出发，沿 point_degree > 0
+ *   的邻居贪心延伸，直到无法继续，收集出完整悬挂链。
+ *   同一悬挂链不重复收录（通过已访问标记控制）。
+ *
+ * @param num_nodes       节点总数（= DedupeResult::canonical_coords.size()）
+ * @param topo            边列表
+ * @param[out] loops          找到的所有闭环（节点 ID 序列）
+ * @param[out] dangling_chains 悬挂链，每条链为按延伸顺序排列的节点 ID 序列
  * @return true
  */
 inline bool get_all_loops(
-    int                                   num_nodes,
-    const std::vector<Eigen::Vector2i>&   topo,
-    std::vector<std::vector<int>>&        loops)
+    int                                    num_nodes,
+    const std::vector<Eigen::Vector2i>&    topo,
+    std::vector<std::vector<int>>&         loops,
+    std::vector<std::vector<int>>&         dangling_chains)
 {
     std::vector<std::vector<int>>          G(num_nodes);
     std::unordered_map<int, std::set<int>> point_neighbor;
@@ -395,6 +404,47 @@ inline bool get_all_loops(
             detail::dfs_loop_iterative(i, vis, point_degree, G, path, loops);
     }
 
+    // ------------------------------------------------------------------
+    // 悬挂链检测
+    // DFS 结束后 point_degree 的残量反映了「未被任何环消耗的度数」：
+    //   - 环上节点每次入环消耗 2 度，若初始度 == 2 则归零；
+    //   - 度仍 > 0 的节点属于悬挂结构。
+    // 从度 == 1 的悬挂端点出发，沿度 > 0 的邻居贪心延伸，
+    // 直到找不到可延伸的邻居为止。
+    // ------------------------------------------------------------------
+    std::vector<bool> dang_vis(num_nodes, false);
+
+    for (int start = 0; start < num_nodes; ++start) {
+        // 悬挂端点：point_degree 残量为 1，且尚未被收录到某条链
+        if (point_degree.count(start) == 0) continue;
+        if (point_degree[start] != 1)       continue;
+        if (dang_vis[start])                continue;
+
+        std::vector<int> chain;
+        int cur  = start;
+        int prev = -1;
+        while (true) {
+            dang_vis[cur] = true;
+            chain.push_back(cur);
+
+            // 寻找下一个：邻居中 degree > 0 且未回到上一个节点
+            int next = -1;
+            for (int nb : G[cur]) {
+                if (nb == prev) continue;
+                if (point_degree.count(nb) && point_degree[nb] > 0 && !dang_vis[nb]) {
+                    next = nb;
+                    break;
+                }
+            }
+            if (next == -1) break; // 到达链的另一端（或无路可走）
+            prev = cur;
+            cur  = next;
+        }
+
+        if (chain.size() >= 2)
+            dangling_chains.push_back(std::move(chain));
+    }
+
     return true;
 }
 
@@ -410,7 +460,10 @@ struct LoopDetectionResult {
     std::vector<Eigen::Vector2i>       topo;            ///< 去重后的段级拓扑边列表
     std::vector<std::vector<int>>      loops;           ///< 找到的所有闭环（规范点 ID 序列）
     std::vector<TiGER::LineMesh>       loops_lm;        ///< 每个闭环按绕环顺序拼成的 LineMesh
-    std::vector<int>                   dangling_edge_indices; ///< 未被任何环覆盖的段级拓扑边下标
+    /// 悬挂链：每条链为按延伸顺序排列的规范点 ID 序列（链端度为 1，内部度可 > 2）。
+    /// 原 dangling_edge_indices（topo 下标列表）已替换为更直观的链式结构。
+    std::vector<std::vector<int>>      dangling_chains;
+    std::vector<TiGER::LineMesh>       dangling_chains_lm;  ///< 每条悬挂链对应的 LineMesh（与 dangling_chains 一一对应）
     std::vector<TiGER::LineMesh>*      boundaries = nullptr; ///< 对应的原边界线，非 owning
 };
 
@@ -470,41 +523,36 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
         }
     }
 
-    // 3) DFS 寻环
+    // 3) DFS 寻环 + 悬挂链收集
     const int num_nodes = static_cast<int>(result.dedup.canonical_coords.size());
-    get_all_loops(num_nodes, result.topo, result.loops);
+    get_all_loops(num_nodes, result.topo, result.loops, result.dangling_chains);
 
     if (result.loops.empty()) {
         result.message = "no loops found (graph may be disconnected or topology invalid)";
         return result;
     }
 
-    // 4) 悬挂边检测：确保每条段级拓扑边都被某个 DFS 闭环覆盖
-    {
-        std::set<std::pair<int, int>> loop_edges;
-        for (const auto& loop : result.loops) {
-            const int sz = static_cast<int>(loop.size());
-            if (sz < 2) continue;
-            for (int k = 0; k < sz; ++k) {
-                const int u = loop[k];
-                const int v = loop[(k + 1) % sz];
-                loop_edges.insert({std::min(u, v), std::max(u, v)});
-            }
+    // 4) 悬挂边检测：get_all_loops 已将悬挂链写入 dangling_chains；构建对应 LineMesh
+    if (!result.dangling_chains.empty()) {
+        result.dangling_chains_lm.resize(result.dangling_chains.size());
+        for (int ci = 0; ci < static_cast<int>(result.dangling_chains.size()); ++ci) {
+            const auto& chain = result.dangling_chains[ci];
+            TiGER::LineMesh lm;
+            const int sz = static_cast<int>(chain.size());
+            lm.coord.reserve(sz);
+            for (int vid : chain)
+                lm.coord.push_back(result.dedup.canonical_coords[vid]);
+            lm.segments.reserve(sz - 1);
+            for (int k = 0; k < sz - 1; ++k)
+                lm.segments.push_back({k, k + 1}); // 链是开放的，不闭合
+            result.dangling_chains_lm[ci] = std::move(lm);
         }
-        for (int i = 0; i < static_cast<int>(result.topo.size()); ++i) {
-            const int a = result.topo[i].x();
-            const int b = result.topo[i].y();
-            if (!loop_edges.count({std::min(a, b), std::max(a, b)}))
-                result.dangling_edge_indices.push_back(i);
-        }
-        if (!result.dangling_edge_indices.empty()) {
-            std::ostringstream oss;
-            oss << "dangling edge(s) detected: "
-                << result.dangling_edge_indices.size()
-                << " segment(s) not part of any closed loop";
-            result.message = oss.str();
-            return result; // ok remains false
-        }
+        std::ostringstream oss;
+        oss << "dangling edge(s) detected: "
+            << result.dangling_chains.size()
+            << " chain(s) not part of any closed loop";
+        result.message = oss.str();
+        return result; // ok remains false
     }
 
     // 5) 构建 loops_lm：每个环按绕环顺序拼成一条 LineMesh

@@ -1,6 +1,6 @@
 # 面网格生成 API 测试开发说明书
 
-> 版本：2026-03-09  
+> 版本：2026-03-11  
 > 覆盖范围：`examples/src/test_surface_mesh_api.cpp`、`examples/utils/endpoint_dedup.hpp`、`examples/utils/surface_mesh_utils.hpp`
 
 ---
@@ -64,7 +64,21 @@
 
 ### 2.1 环境准备
 
-运行时 DLL 需要手动加入 PATH，推荐在 PowerShell 中一次性设置：
+当前仓库已经在 VS Code 工作区中预置了以下配置：
+
+- `.vscode/settings.json`：给新开的集成终端自动注入运行时 PATH
+- `.vscode/tasks.json`：提供 `surface_mesh_api` 与 `base_dedup` 的 configure/build/run 任务
+- `.vscode/launch.json`：提供 F5 调试配置
+
+因此，如果**在 VS Code 集成终端、任务或 F5 调试**里运行，一般**不需要再手工配置 PATH**。
+
+只有在以下场景才需要手工设置环境变量：
+
+- 使用外部 PowerShell / cmd 终端运行 exe
+- 使用旧终端窗口，且该终端是在 `.vscode/settings.json` 更新前打开的
+- 脱离 VS Code 单独执行 `examples/build/Release/*.exe`
+
+手工设置方式如下：
 
 ```powershell
 $env:PATH = "D:\integration\bin;" +
@@ -74,7 +88,96 @@ $env:PATH = "D:\integration\bin;" +
             $env:PATH
 ```
 
-### 2.2 CMake 配置与编译
+### 2.2 VS Code 推荐工作流
+
+#### 2.2.1 修改代码后如何编译运行
+
+普通 C++ 代码修改后，通常**不需要重新执行 CMake Configure**。
+
+推荐直接使用 VS Code 任务：
+
+- `surface_mesh_api: build and run`：编译并运行面网格 API 测试
+- `base_dedup: build and run`：编译并运行端点去重测试
+
+使用方式：
+
+1. 按 `Ctrl+Shift+P`
+2. 输入 `Tasks: Run Task`
+3. 选择对应任务
+
+如果你只想编译，不想立刻运行：
+
+- 按 `Ctrl+Shift+B` 可直接执行默认构建任务 `surface_mesh_api: build Release`
+- 或在任务列表中手动选择 `surface_mesh_api: build Release` / `base_dedup: build Release`
+
+#### 2.2.2 什么时候需要重新 Configure
+
+只有在以下情况才需要重新执行 Configure：
+
+- 修改了 `examples/CMakeLists.txt`
+- 修改了 `examples/cmake/*.cmake`
+- 新增或删除了源文件，导致 target 源文件列表发生变化
+- 修改了生成器、平台或工具链设置
+
+这时请使用：
+
+- `surface_mesh_api: configure, build and run`
+- `base_dedup: configure, build and run`
+
+#### 2.2.3 F5 调试
+
+VS Code 已配置好以下调试入口：
+
+- `Debug surface_mesh_api`
+- `Debug base_dedup`
+- `Debug surface_mesh_api (filtered)`
+- `Debug base_dedup (filtered)`
+
+使用方式：
+
+1. 打开“运行和调试”面板
+2. 选择对应配置
+3. 按 `F5`
+
+调试配置会在启动前自动执行对应的 `build Release` 任务，然后以带运行时 PATH 的环境启动可执行文件。
+
+#### 2.2.4 运行指定测试
+
+仓库当前使用 Catch2，支持通过“测试名”或“标签表达式”过滤测试。
+
+推荐使用以下任务：
+
+- `surface_mesh_api: build and run filtered test`
+- `base_dedup: build and run filtered test`
+
+执行任务时，VS Code 会弹出输入框，要求输入 Catch2 过滤表达式。常见写法如下：
+
+```text
+surface mesh api
+[dedup][unit]
+[dedup][loop][ship]
+dedup: dangling edge detection
+~[test_remesh]
+```
+
+说明：
+
+- 输入完整测试名时，通常只匹配一个 `TEST_CASE`
+- 输入标签时，可能匹配多个测试
+- `~[tag]` 表示排除某个标签
+
+如果要调试指定测试，请使用：
+
+- `Debug surface_mesh_api (filtered)`
+- `Debug base_dedup (filtered)`
+
+它们会在 F5 前弹出输入框，要求输入同样的过滤表达式。
+
+### 2.3 终端手工流程（兼容旧方式）
+
+如果仍希望沿用手工 PowerShell 命令，可以按下面方式执行。
+
+### 2.3.1 CMake 配置与编译
 
 ```powershell
 # 在 examples/build 目录下执行
@@ -95,7 +198,14 @@ $msbuild = &"${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.
 & $msbuild surface_mesh_api.vcxproj /p:Configuration=Release /p:Platform=x64 /v:minimal
 ```
 
-### 2.3 运行测试
+等价的 CMake 构建写法如下，也可直接在任意目录执行：
+
+```powershell
+cmake --build D:\integration\examples\build --config Release --target base_dedup
+cmake --build D:\integration\examples\build --config Release --target surface_mesh_api
+```
+
+### 2.3.2 运行测试
 
 ```powershell
 cd D:\integration\examples\build\Release
@@ -107,8 +217,14 @@ cd D:\integration\examples\build\Release
 .\base_dedup.exe --reporter console "[dedup][unit]"
 .\base_dedup.exe --reporter console "[dedup][loop][ship]"
 
+# 只运行指定测试名
+.\base_dedup.exe --reporter console "dedup: dangling edge detection"
+
 # 运行面网格 API 测试
 .\surface_mesh_api.exe --reporter console -s
+
+# 运行指定测试名
+.\surface_mesh_api.exe --reporter console -s "surface mesh api"
 ```
 
 Catch2 常用参数：
