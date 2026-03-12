@@ -7,3 +7,5 @@ bin*
 .vs*
 models*
 windows_x64_msvc_2022*
+output*
+logs*

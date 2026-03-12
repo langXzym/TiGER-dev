@@ -81,6 +81,31 @@ inline std::string ensure_loop_diag_log_path(const std::string& log_dir = "../lo
     return log_dir + "/surface_mesh_loop_fail.log";
 }
 
+inline std::string basename_without_extension(const std::string& path)
+{
+    const std::size_t slash_pos = path.find_last_of("/\\");
+    const std::string file_name =
+        (slash_pos == std::string::npos) ? path : path.substr(slash_pos + 1);
+    const std::size_t dot_pos = file_name.find_last_of('.');
+    return (dot_pos == std::string::npos) ? file_name : file_name.substr(0, dot_pos);
+}
+
+inline std::string ensure_output_mesh_path(const std::string& mesh_name,
+                                          const std::string& output_dir = "../output")
+{
+    _mkdir(output_dir.c_str());
+    return output_dir + "/" + mesh_name + ".vtk";
+}
+
+inline void save_output_mesh(const TiGER::SurfaceMesh& mesh,
+                             const std::string&        mesh_name,
+                             const std::string&        output_dir = "../output")
+{
+    const std::string output_path = ensure_output_mesh_path(mesh_name, output_dir);
+    TiGER::writeMesh(output_path, mesh);
+    std::cout << "[API] Saved output mesh to " << output_path << "\n";
+}
+
 inline void dump_loop_fail_diag(
     int                                        attempt,
     int                                        face_idx,

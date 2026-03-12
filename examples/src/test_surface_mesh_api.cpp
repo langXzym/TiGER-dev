@@ -44,6 +44,7 @@ TEST_CASE("surface mesh api", "[surface_mesh_api]")
     if (ok) {
         std::cout << "[API] Success! "
                   << output_mesh.tris.size() << " triangles.\n";
+        surface_mesh_api_test_utils::save_output_mesh(output_mesh, "ship_surface_mesh_api");
     } else {
         std::cout << "[API] Failed.\n";
     }
