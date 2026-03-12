@@ -2,7 +2,7 @@
 #define CATCH_CONFIG_MAIN
 
 #include "catch.hpp"
-#include "endpoint_dedup.hpp"
+#include "endpoint_loop_detect.hpp"
 #include "ship_utils.hpp"
 #include "tiger.h"
 

@@ -8,7 +8,7 @@
  * 所有实现目前为框架骨架（stub），具体逻辑待后续完善（标有 TODO）。
  */
 
-#include "endpoint_dedup.hpp"
+#include "endpoint_loop_detect.hpp"
 #include "tiger.h"
 
 #include <algorithm>
