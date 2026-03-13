@@ -11,11 +11,15 @@
 #include "endpoint_loop_detect.hpp"
 #include "tiger.h"
 
+#include <direct.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <fstream>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -33,6 +37,58 @@ struct SurfaceMeshAPIParams {
     double scale_factor      = 0.7;  ///< 每次缩小尺寸场的比例
     double merge_tol         = 1e-6; ///< mergeMesh 时的容差
 };
+
+struct AutoSizingEstimate {
+    double bbox_diag = 0.0;
+    double curve_complexity = 1.0;
+    double surface_complexity = 1.0;
+    double complexity_scale = 1.0;
+    double target_size = 1e-3;
+};
+
+inline double estimate_model_diag(TiGER::Geometry& geometry)
+{
+    TiGER::SizingFunction huge_fn =
+        [](const double&, const double&, const double&) { return 1e18; };
+
+    std::array<double, 3> lo = {1e300, 1e300, 1e300};
+    std::array<double, 3> hi = {-1e300, -1e300, -1e300};
+
+    TiGER::CurveParameters curve_args;
+    for (int i = 0; i < static_cast<int>(geometry.curves_.size()); ++i) {
+        TiGER::LineMesh tmp;
+        TiGER::discretize_curve::PCurve_LGrid_Legacy(
+            geometry.curves_[i], huge_fn, curve_args, tmp);
+        for (const auto& pt : tmp.coord) {
+            for (int d = 0; d < 3; ++d) {
+                lo[d] = std::min(lo[d], pt[d]);
+                hi[d] = std::max(hi[d], pt[d]);
+            }
+        }
+    }
+
+    const double dx = hi[0] - lo[0];
+    const double dy = hi[1] - lo[1];
+    const double dz = hi[2] - lo[2];
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+inline AutoSizingEstimate estimate_auto_sizing(TiGER::Geometry& geometry)
+{
+    AutoSizingEstimate estimate;
+    estimate.bbox_diag = estimate_model_diag(geometry);
+    estimate.curve_complexity = std::sqrt(
+        std::max(1.0, static_cast<double>(geometry.curves_.size()) / 200.0));
+    estimate.surface_complexity = std::sqrt(
+        std::max(1.0, static_cast<double>(geometry.surfaces_.size()) / 100.0));
+    estimate.complexity_scale = std::min(
+        8.0,
+        std::max(estimate.curve_complexity, estimate.surface_complexity));
+    estimate.target_size = std::max(
+        estimate.bbox_diag / (100.0 * estimate.complexity_scale),
+        1e-3);
+    return estimate;
+}
 
 // ============================================================
 // 相交检测接口

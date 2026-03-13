@@ -1,7 +1,7 @@
 #pragma once
 
 /**
- * @file surface_mesh_api_test_utils.hpp
+ * @file surface_mesh_api.hpp
  * @brief Surface mesh API 测试驱动的公共辅助函数。
  */
 
@@ -22,7 +22,34 @@
 #include <string>
 #include <vector>
 
-namespace surface_mesh_api_test_utils {
+using namespace surface_mesh_utils;
+
+namespace surface_mesh_api {
+inline void save_face_meshes(
+    const std::vector<TiGER::SurfaceMesh>& face_meshes,
+    int                                    attempt,
+    const std::string&                     output_dir = "../output")
+{
+    _mkdir(output_dir.c_str());
+    for (int i = 0; i < static_cast<int>(face_meshes.size()); ++i) {
+        if (face_meshes[i].tris.empty())
+            continue;
+
+        const std::string file_name = output_dir + "/"
+            + "output_surface_face_" + std::to_string(i)
+            + "_attempt_" + std::to_string(attempt) + ".vtk";
+        TiGER::writeMesh(file_name, face_meshes[i]);
+    }
+}
+inline void save_output_mesh(const TiGER::SurfaceMesh& mesh,
+                             const std::string&        mesh_name,
+                             const std::string&        output_dir = "../output")
+{
+    _mkdir(output_dir.c_str());
+    const std::string output_path = output_dir + "/" + mesh_name + ".vtk";
+    TiGER::writeMesh(output_path, mesh);
+    std::cout << "[API] Saved output mesh to " << output_path << "\n";
+}
 
 class SurfaceMeshApiException : public std::runtime_error {
 public:
@@ -46,104 +73,6 @@ private:
 
     std::string log_buf_;
 };
-
-inline auto find_first_existing_path(const std::vector<std::string>& candidates) -> std::string
-{
-    for (const auto& path : candidates) {
-        std::ifstream ifs(path.c_str(), std::ios::in);
-        if (ifs.good())
-            return path;
-    }
-    return "";
-}
-
-inline double estimate_model_diag(TiGER::Geometry& geometry)
-{
-    TiGER::SizingFunction huge_fn =
-        [](const double&, const double&, const double&) { return 1e18; };
-
-    std::array<double, 3> lo = {1e300, 1e300, 1e300};
-    std::array<double, 3> hi = {-1e300, -1e300, -1e300};
-
-    TiGER::CurveParameters curve_args;
-    for (int i = 0; i < static_cast<int>(geometry.curves_.size()); ++i) {
-        TiGER::LineMesh tmp;
-        surface_mesh_utils::discretize_curve(
-            geometry.curves_[i], huge_fn, curve_args, tmp);
-        for (const auto& pt : tmp.coord) {
-            for (int d = 0; d < 3; ++d) {
-                lo[d] = std::min(lo[d], pt[d]);
-                hi[d] = std::max(hi[d], pt[d]);
-            }
-        }
-    }
-
-    const double dx = hi[0] - lo[0];
-    const double dy = hi[1] - lo[1];
-    const double dz = hi[2] - lo[2];
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
-
-struct AutoSizingEstimate {
-    double bbox_diag = 0.0;
-    double curve_complexity = 1.0;
-    double surface_complexity = 1.0;
-    double complexity_scale = 1.0;
-    double target_size = 1e-3;
-};
-
-inline AutoSizingEstimate estimate_auto_sizing(TiGER::Geometry& geometry)
-{
-    AutoSizingEstimate estimate;
-    estimate.bbox_diag = estimate_model_diag(geometry);
-    estimate.curve_complexity = std::sqrt(
-        std::max(1.0, static_cast<double>(geometry.curves_.size()) / 200.0));
-    estimate.surface_complexity = std::sqrt(
-        std::max(1.0, static_cast<double>(geometry.surfaces_.size()) / 100.0));
-    estimate.complexity_scale = std::min(
-        8.0,
-        std::max(estimate.curve_complexity, estimate.surface_complexity));
-    estimate.target_size = std::max(
-        estimate.bbox_diag / (100.0 * estimate.complexity_scale),
-        1e-3);
-    return estimate;
-}
-
-inline void save_face_meshes(
-    const std::vector<TiGER::SurfaceMesh>& face_meshes,
-    int                                    attempt,
-    const std::string&                     output_dir = "../output")
-{
-    _mkdir(output_dir.c_str());
-    for (int i = 0; i < static_cast<int>(face_meshes.size()); ++i) {
-        if (face_meshes[i].tris.empty())
-            continue;
-
-        const std::string file_name = output_dir + "/" + 
-            "output_surface_face_" + std::to_string(i) +
-            "_attempt_" + std::to_string(attempt) + ".vtk";
-        TiGER::writeMesh(file_name, face_meshes[i]);
-    }
-}
-
-inline std::string basename_without_extension(const std::string& path)
-{
-    const std::size_t slash_pos = path.find_last_of("/\\");
-    const std::string file_name =
-        (slash_pos == std::string::npos) ? path : path.substr(slash_pos + 1);
-    const std::size_t dot_pos = file_name.find_last_of('.');
-    return (dot_pos == std::string::npos) ? file_name : file_name.substr(0, dot_pos);
-}
-
-inline void save_output_mesh(const TiGER::SurfaceMesh& mesh,
-                             const std::string&        mesh_name,
-                             const std::string&        output_dir = "../output")
-{
-    _mkdir(output_dir.c_str());
-    const std::string output_path = output_dir + "/" + mesh_name + ".vtk";
-    TiGER::writeMesh(output_path, mesh);
-    std::cout << "[API] Saved output mesh to " << output_path << "\n";
-}
 
 class SurfaceMeshApiRunner {
 public:
@@ -175,7 +104,8 @@ public:
 
         TiGER::SizingFunction size_fn = size_fn_in;
         if (!size_fn) {
-            const AutoSizingEstimate auto_sizing = estimate_auto_sizing(geometry);
+            const surface_mesh_utils::AutoSizingEstimate auto_sizing =
+                surface_mesh_utils::estimate_auto_sizing(geometry);
             log_buf << "[API] Auto sizing: bbox_diag=" << auto_sizing.bbox_diag
                      << "  complexity_scale=" << auto_sizing.complexity_scale
                      << "  target_size=" << auto_sizing.target_size << "\n";

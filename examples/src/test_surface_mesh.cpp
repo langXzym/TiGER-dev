@@ -1,12 +1,31 @@
 #define CATCH_CONFIG_MAIN
 
 #include "catch.hpp"
-#include "surface_mesh_api_test_utils.hpp"
+#include "surface_mesh_api.hpp"
 
 #include <direct.h>
 #include <fstream>
 #include <string>
 #include <vector>
+
+inline auto find_first_existing_path(const std::vector<std::string>& candidates) -> std::string
+{
+    for (const auto& path : candidates) {
+        std::ifstream ifs(path.c_str(), std::ios::in);
+        if (ifs.good())
+            return path;
+    }
+    return "";
+}
+
+inline std::string basename_without_extension(const std::string& path)
+{
+    const std::size_t slash_pos = path.find_last_of("/\\");
+    const std::string file_name =
+        (slash_pos == std::string::npos) ? path : path.substr(slash_pos + 1);
+    const std::size_t dot_pos = file_name.find_last_of('.');
+    return (dot_pos == std::string::npos) ? file_name : file_name.substr(0, dot_pos);
+}
 
 TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
 {
@@ -44,7 +63,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     std::vector<std::string> failed_models;
 
     for (const auto& model_sub_path : model_sub_paths) {
-        const std::string model_path = surface_mesh_api_test_utils::find_first_existing_path({
+        const std::string model_path = find_first_existing_path({
             "../models" + model_sub_path,
             "../../models" + model_sub_path,
             "models" + model_sub_path
@@ -56,7 +75,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
 
         // 每个模型使用独立的日志目录，避免多个模型的日志互相覆盖
         const std::string model_name =
-            surface_mesh_api_test_utils::basename_without_extension(model_path);
+            basename_without_extension(model_path);
         const std::string log_dir = "../log/" + model_name;
         _mkdir("../log");
         _mkdir(log_dir.c_str());
@@ -72,9 +91,9 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         bool ok = false;
 
         try {
-            ok = surface_mesh_api_test_utils::generate_surface_mesh_api(
+            ok = surface_mesh_api::generate_surface_mesh_api(
                 model_path, nullptr, params, output_mesh, output_dir, &api_log);
-        } catch (const surface_mesh_api_test_utils::SurfaceMeshApiException& e) {
+        } catch (const surface_mesh_api::SurfaceMeshApiException& e) {
             api_log = e.log_buffer();
             WARN("Exception for " << model_sub_path << ": " << e.what());
         }
@@ -92,7 +111,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         CHECK(ok);
         if (ok) {
             // CHECK(!output_mesh.tris.empty());
-            surface_mesh_api_test_utils::save_output_mesh(output_mesh, model_name);
+            surface_mesh_api::save_output_mesh(output_mesh, model_name);
         } else {
             failed_models.push_back(model_name);
         }
