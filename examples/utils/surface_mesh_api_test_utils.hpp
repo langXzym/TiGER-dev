@@ -60,6 +60,31 @@ inline double estimate_model_diag(TiGER::Geometry& geometry)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+struct AutoSizingEstimate {
+    double bbox_diag = 0.0;
+    double curve_complexity = 1.0;
+    double surface_complexity = 1.0;
+    double complexity_scale = 1.0;
+    double target_size = 1e-3;
+};
+
+inline AutoSizingEstimate estimate_auto_sizing(TiGER::Geometry& geometry)
+{
+    AutoSizingEstimate estimate;
+    estimate.bbox_diag = estimate_model_diag(geometry);
+    estimate.curve_complexity = std::sqrt(
+        std::max(1.0, static_cast<double>(geometry.curves_.size()) / 200.0));
+    estimate.surface_complexity = std::sqrt(
+        std::max(1.0, static_cast<double>(geometry.surfaces_.size()) / 100.0));
+    estimate.complexity_scale = std::min(
+        8.0,
+        std::max(estimate.curve_complexity, estimate.surface_complexity));
+    estimate.target_size = std::max(
+        estimate.bbox_diag / (100.0 * estimate.complexity_scale),
+        1e-3);
+    return estimate;
+}
+
 inline void save_face_meshes(
     const std::vector<TiGER::SurfaceMesh>& face_meshes,
     int                                    attempt,
@@ -136,7 +161,9 @@ inline bool save_face_geometry(
         + "failed_face_" + std::to_string(face_idx)
         + "_attempt_" + std::to_string(attempt) + ".step";
     const int export_code = TiGER::exportSTEP(face_geometry, output_path);
-    return false;
+    std::cerr << "[API] Exported face geometry to " << output_path
+              << " with code " << export_code << "\n";
+    return true;
 }
 
 inline void dump_loop_fail_diag(
@@ -148,20 +175,14 @@ inline void dump_loop_fail_diag(
     const auto& coords = res.dedup.canonical_coords;
     const double eps   = res.dedup.merge_tol_used;
 
-    auto dump_node_sequence = [&](const TiGER::LineMesh& lm, const char* indent) {
-        for (int ni = 0; ni < static_cast<int>(lm.coord.size()); ++ni) {
-            const auto& p = lm.coord[ni];
-            std::cerr << indent << "node[" << ni << "] ("
-                << p[0] << "," << p[1] << "," << p[2] << ")";
-            if (ni > 0) {
-                const auto& q = lm.coord[ni - 1];
-                const double dx = p[0] - q[0];
-                const double dy = p[1] - q[1];
-                const double dz = p[2] - q[2];
-                std::cerr << ", segment_length=" << std::sqrt(dx * dx + dy * dy + dz * dz);
-            }
-            std::cerr << "\n";
+    auto dump_id_sequence = [&](const std::vector<int>& ids, const char* indent) {
+        std::cerr << indent << "canonical_ids=[";
+        for (int i = 0; i < static_cast<int>(ids.size()); ++i) {
+            if (i > 0)
+                std::cerr << " -> ";
+            std::cerr << ids[i];
         }
+        std::cerr << "]\n";
     };
 
     std::cerr << "\n============================================================\n";
@@ -172,39 +193,41 @@ inline void dump_loop_fail_diag(
     std::cerr << "Failure Reason: " << res.message << "\n";
     std::cerr << "Endpoint Merge Tolerance: " << eps << "\n";
     std::cerr << "Endpoint Merge Count: " << res.dedup.num_merges << "\n";
-    std::cerr << "Canonical Node Count: " << res.dedup.num_endpoints << "\n";
+    std::cerr << "Canonical Node Count: " << coords.size() << "\n";
 
-    std::cerr << "\n1. Raw Boundaries (count=" << boundary.size() << ")\n";
+    std::cerr << "\n1. Canonical Node Map (count=" << coords.size() << ")\n";
+    for (int node_id = 0; node_id < static_cast<int>(coords.size()); ++node_id) {
+        const auto& p = coords[node_id];
+        std::cerr << "  node[" << node_id << "] = ("
+            << p[0] << "," << p[1] << "," << p[2] << ")\n";
+    }
+
+    std::cerr << "\n2. Raw Boundaries (count=" << boundary.size() << ")\n";
     for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
-        const auto& lm = boundary[k];
-        std::cerr << "  boundary[" << k << "] points=" << lm.coord.size()
-            << ", segments=" << lm.segments.size() << "\n";
-        dump_node_sequence(lm, "    ");
+        const auto& ids = res.dedup.canonical_id_map[k];
+        std::cerr << "  boundary[" << k << "] points=" << ids.size() << "\n";
+        dump_id_sequence(ids, "    ");
     }
 
-    std::cerr << "\n2. Detected Loops (count=" << res.loops.size() << ")\n";
-    for (int li = 0; li < static_cast<int>(res.loops_lm.size()); ++li) {
-        const auto& lm = res.loops_lm[li];
-        std::cerr << "  loop[" << li << "] points=" << lm.coord.size()
-            << ", segments=" << lm.segments.size() << "\n";
-        dump_node_sequence(lm, "    ");
+    std::cerr << "\n3. Detected Loops (count=" << res.loops.size() << ")\n";
+    for (int li = 0; li < static_cast<int>(res.loops.size()); ++li) {
+        const auto& loop = res.loops[li];
+        std::cerr << "  loop[" << li << "] points=" << loop.size() << "\n";
+        dump_id_sequence(loop, "    ");
     }
 
-    std::cerr << "\n3. Dangling Chains (count=" << res.dangling_chains_lm.size() << ")\n";
-    for (int ci = 0; ci < static_cast<int>(res.dangling_chains_lm.size()); ++ci) {
-        const auto& lm = res.dangling_chains_lm[ci];
-        std::cerr << "  chain[" << ci << "] points=" << lm.coord.size()
-            << ", segments=" << lm.segments.size() << "\n";
-        dump_node_sequence(lm, "    ");
+    std::cerr << "\n4. Dangling Chains (count=" << res.dangling_chains.size() << ")\n";
+    for (int ci = 0; ci < static_cast<int>(res.dangling_chains.size()); ++ci) {
+        const auto& chain = res.dangling_chains[ci];
+        std::cerr << "  chain[" << ci << "] points=" << chain.size() << "\n";
+        dump_id_sequence(chain, "    ");
     }
 
-    std::cerr << "\n4. Duplicate Topology Edges Dropped During Graph Build (count="
+    std::cerr << "\n5. Duplicate Topology Edges Dropped During Graph Build (count="
         << res.duplicate_topo_edges.size() << ")\n";
     for (int di = 0; di < static_cast<int>(res.duplicate_topo_edges.size()); ++di) {
         const auto& dup = res.duplicate_topo_edges[di];
         std::cerr << "  duplicate[" << di << "] boundary=" << dup.boundary_idx
-            << ", segment=" << dup.segment_idx
-            << ", local=(" << dup.local_start << "," << dup.local_end << ")"
             << ", canonical=(" << dup.canonical_a << "," << dup.canonical_b << ")\n";
     }
 
@@ -218,7 +241,7 @@ inline void dump_loop_fail_diag(
                 free_ends.push_back({ch.back(), ci});
         }
 
-        std::cerr << "\n5. Free-End Gap Analysis\n";
+        std::cerr << "\n6. Free-End Gap Analysis\n";
         for (const auto& fe : free_ends) {
             const auto& pa = coords[fe.node];
             double      min_dist = std::numeric_limits<double>::max();
@@ -252,7 +275,6 @@ inline void dump_loop_fail_diag(
             }
 
             std::cerr << "  chain[" << fe.chain << "] free_end_node=" << fe.node
-                << ", coord=(" << pa[0] << "," << pa[1] << "," << pa[2] << ")"
                 << ", nearest_node=" << nearest
                 << ", gap=" << min_dist
                 << ", gap/eps=" << (eps > 0.0 ? min_dist / eps : 0.0)
@@ -262,7 +284,7 @@ inline void dump_loop_fail_diag(
             std::cerr << "\n";
         }
     } else {
-        std::cerr << "\n5. Free-End Gap Analysis\n";
+        std::cerr << "\n6. Free-End Gap Analysis\n";
         std::cerr << "  No dangling chains or canonical nodes. Analysis skipped.\n";
     }
 
@@ -291,11 +313,11 @@ inline bool generate_surface_mesh_api(
 
     TiGER::SizingFunction size_fn = size_fn_in;
     if (!size_fn) {
-        const double diag   = estimate_model_diag(geometry);
-        const double target = std::max(diag / 100.0, 1e-3);
-        std::cout << "[API] Auto sizing: bbox_diag=" << diag
-                  << "  target_size=" << target << "\n";
-        size_fn = [target](const double&, const double&, const double&) {
+        const AutoSizingEstimate auto_sizing = estimate_auto_sizing(geometry);
+        std::cout << "[API] Auto sizing: bbox_diag=" << auto_sizing.bbox_diag
+                  << "  complexity_scale=" << auto_sizing.complexity_scale
+                  << "  target_size=" << auto_sizing.target_size << "\n";
+        size_fn = [target = auto_sizing.target_size](const double&, const double&, const double&) {
             return target;
         };
     }
@@ -306,9 +328,13 @@ inline bool generate_surface_mesh_api(
     for (int attempt = 0; attempt <= max_retries; ++attempt) {
         if (attempt > 0) {
             current_scale *= params.scale_factor;
-            std::cout << "[API] Retry " << attempt
-                      << ": scale=" << current_scale << "\n";
         }
+
+        std::cout << "\n============================================================\n";
+        std::cout << "[API] Starting attempt " << attempt
+                  << " / " << max_retries
+                  << " | scale=" << current_scale << "\n";
+        std::cout << "============================================================\n";
 
         const double scale = current_scale;
         TiGER::SizingFunction scaled_fn =
@@ -355,10 +381,11 @@ inline bool generate_surface_mesh_api(
 
         if (!preprocess_ok) {
             if (attempt < max_retries) {
-                std::cout << "[API] Preprocess failed, will retry with smaller size.\n";
+                std::cout << "[API] Preprocess failed in attempt " << attempt
+                          << ", moving to next attempt.\n";
                 continue;
             }
-            std::cerr << "[API] All retries exhausted; preprocessing failed.\n";
+            std::cerr << "[API] All attempts exhausted; preprocessing failed.\n";
             return false;
         }
 
@@ -421,10 +448,11 @@ inline bool generate_surface_mesh_api(
 
         if (!all_ok) {
             if (attempt < max_retries) {
-                std::cout << "[API] Some faces failed, will retry with smaller size.\n";
+                std::cout << "[API] Some faces failed in attempt " << attempt
+                          << ", moving to next attempt.\n";
                 continue;
             }
-            std::cerr << "[API] All retries exhausted; some faces could not be meshed.\n";
+            std::cerr << "[API] All attempts exhausted; some faces could not be meshed.\n";
             return false;
         }
         // std::cout << "[API] Face meshes saved for attempt " << attempt << ".\n";
@@ -443,9 +471,10 @@ inline bool generate_surface_mesh_api(
 
         std::cout << "[API] Total intersection check failed.\n";
         if (attempt < max_retries) {
-            std::cout << "[API] Will retry with smaller size.\n";
+            std::cout << "[API] Total intersection check failed in attempt " << attempt
+                      << ", moving to next attempt.\n";
         } else {
-            std::cerr << "[API] All retries exhausted; total intersection check failed.\n";
+            std::cerr << "[API] All attempts exhausted; total intersection check failed.\n";
             return false;
         }
     }

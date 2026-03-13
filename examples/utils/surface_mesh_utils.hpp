@@ -29,7 +29,7 @@ namespace surface_mesh_utils {
  * @brief 面网格生成 API 的控制参数
  */
 struct SurfaceMeshAPIParams {
-    int    max_scale_retries = 0;    ///< 调小尺寸场重试次数，默认 0（不重试）
+    int    max_scale_retries = 2;    ///< 调小尺寸场重试次数，默认 0（不重试）
     double scale_factor      = 0.7;  ///< 每次缩小尺寸场的比例
     double merge_tol         = 1e-6; ///< mergeMesh 时的容差
 };
