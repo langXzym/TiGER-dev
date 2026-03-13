@@ -32,8 +32,10 @@ TEST_CASE("surface mesh api", "[surface_mesh_api]")
     TiGER::SurfaceMesh output_mesh;
     auto t0 = std::chrono::high_resolution_clock::now();
 
-    const bool ok = surface_mesh_api_test_utils::generate_surface_mesh_api(
-        model_path, size_fn, params, output_mesh);
+    bool ok = false;
+    REQUIRE_NOTHROW(
+        ok = surface_mesh_api_test_utils::generate_surface_mesh_api(
+            model_path, size_fn, params, output_mesh, "../output"));
 
     auto t1 = std::chrono::high_resolution_clock::now();
     const double elapsed =
