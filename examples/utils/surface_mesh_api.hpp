@@ -149,6 +149,7 @@ public:
             }
 
             bool preprocess_ok = true;
+
             for (int i = 0; i < static_cast<int>(geometry.surfaces_.size()); ++i) {
                 endpoint_dedup::LoopDetectionResult res =
                     endpoint_dedup::detect_loops(surface_boundaries[i]);
@@ -158,8 +159,22 @@ public:
                              << " -- preprocessing failed.\n";
                     dump_loop_fail_diag(attempt, i, surface_boundaries[i], res);
                     save_face_geometry(geometry, i, attempt);
-                    preprocess_ok = false;
-                    break;
+
+                    log_buf << "[API] Retry loop detect with loop-patch\n";
+                    res = endpoint_dedup::detect_loops(surface_boundaries[i], true);
+                    if (!res.ok) {
+                        log_buf << "[API] Face " << i
+                                 << " loop detection with patch FAILED: " << res.message
+                                 << " -- preprocessing failed.\n";
+                        dump_loop_fail_diag(attempt, i, surface_boundaries[i], res);
+                        save_face_geometry(geometry, i, attempt);
+                        preprocess_ok = false;
+                        break;
+                    } else {
+                        log_buf << "[API] Face " << i
+                                 << " loop detection with patch SUCCEEDED: " << res.message
+                                 << "\n";
+                    }
                 }
 
                 if (!surface_mesh_utils::check_boundary_self_intersection(
@@ -383,11 +398,11 @@ private:
         log_buf << "Canonical Node Count: " << coords.size() << "\n";
 
         log_buf << "\n1. Canonical Node Map (count=" << coords.size() << ")\n";
-        for (int node_id = 0; node_id < static_cast<int>(coords.size()); ++node_id) {
-            const auto& p = coords[node_id];
-            log_buf << "  node[" << node_id << "] = ("
-                     << p[0] << "," << p[1] << "," << p[2] << ")\n";
-        }
+        // for (int node_id = 0; node_id < static_cast<int>(coords.size()); ++node_id) {
+        //     const auto& p = coords[node_id];
+        //     log_buf << "  node[" << node_id << "] = ("
+        //              << p[0] << "," << p[1] << "," << p[2] << ")\n";
+        // }
 
         log_buf << "\n2. Raw Boundaries (count=" << boundary.size() << ")\n";
         for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {

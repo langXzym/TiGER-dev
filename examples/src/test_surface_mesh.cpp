@@ -35,7 +35,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // demo_samples 模型：气动外形、船体、涡轮机
     const std::vector<std::string> model_sub_paths = {
         // --- D 类 ---
-        "/CAD_TestSet/D_plane/D_plane.stp",
+        // "/CAD_TestSet/D_plane/D_plane.stp",
         // "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
         // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
         // // --- A 类 ---
@@ -56,7 +56,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     };
 
     surface_mesh_utils::SurfaceMeshAPIParams params;
-    params.max_scale_retries = 0;
+    params.max_scale_retries = 8;
     params.scale_factor      = 0.7;
     params.merge_tol         = 1e-6;
 

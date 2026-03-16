@@ -10,6 +10,8 @@
 #include <Eigen/Core>
 
 #include <algorithm>
+#include <iostream>
+#include <limits>
 #include <set>
 #include <sstream>
 #include <stack>
@@ -96,7 +98,6 @@ inline bool get_all_loops(
     std::vector<std::vector<int>>&         dangling_chains)
 {
     std::vector<std::vector<int>>          graph(num_nodes);
-    std::unordered_map<int, std::set<int>> point_neighbors;
     std::unordered_map<int, int>           point_degree;
     std::vector<bool>                      vis(num_nodes, false);
     std::vector<int>                       path;
@@ -106,12 +107,8 @@ inline bool get_all_loops(
         const int b = edge.y();
         graph[a].push_back(b);
         graph[b].push_back(a);
-        point_neighbors[a].insert(b);
-        point_neighbors[b].insert(a);
+        
     }
-
-    for (const auto& item : point_neighbors)
-        point_degree[item.first] = static_cast<int>(item.second.size());
 
     for (int i = 0; i < num_nodes; ++i) {
         if (!graph[i].empty() && point_degree[i] > 0)
@@ -178,10 +175,13 @@ struct LoopDetectionResult {
     std::vector<TiGER::LineMesh>*          boundaries = nullptr;
 };
 
-inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries)
+inline LoopDetectionResult detect_loops(
+    std::vector<TiGER::LineMesh>& boundaries,
+    bool                          enable_loop_patch = false)
 {
     LoopDetectionResult result;
     result.boundaries = &boundaries;
+    std::string warnings;
 
     if (boundaries.empty()) {
         result.message = "empty boundaries";
@@ -226,13 +226,105 @@ inline LoopDetectionResult detect_loops(std::vector<TiGER::LineMesh>& boundaries
             for (int j = 1; j < static_cast<int>(id_map.size()); ++j)
                 add_edge(id_map[j - 1], id_map[j], j - 1, j - 1, j);
         }
+        
     }
 
     const int num_nodes = static_cast<int>(result.dedup.canonical_coords.size());
+
+    if (enable_loop_patch && num_nodes > 0) {
+        std::vector<int>            degree(num_nodes, 0);
+        std::vector<std::set<int>>  neighbors(num_nodes);
+
+        for (const auto& edge : result.topo) {
+            const int a = edge.x();
+            const int b = edge.y();
+            if (a < 0 || b < 0 || a >= num_nodes || b >= num_nodes || a == b)
+                continue;
+            degree[a] += 1;
+            degree[b] += 1;
+            neighbors[a].insert(b);
+            neighbors[b].insert(a);
+        }
+
+        std::vector<int> odd_nodes;
+        odd_nodes.reserve(num_nodes);
+        for (int i = 0; i < num_nodes; ++i) {
+            if ((degree[i] & 1) == 1)
+                odd_nodes.push_back(i);
+        }
+
+        if (!odd_nodes.empty()) {
+            warnings = "Odd-degree nodes detected, starting loop patching.";
+            std::cerr << "[endpoint_dedup] warning: "
+                      << warnings << std::endl;
+
+            std::vector<bool> matched(odd_nodes.size(), false);
+            for (int i = 0; i < static_cast<int>(odd_nodes.size()); ++i) {
+                if (matched[i])
+                    continue;
+
+                const int a = odd_nodes[i];
+                int best_j = -1;
+                double best_dist2 = std::numeric_limits<double>::max();
+
+                auto try_pick = [&](bool avoid_existing_edge) {
+                    for (int j = i + 1; j < static_cast<int>(odd_nodes.size()); ++j) {
+                        if (matched[j])
+                            continue;
+
+                        const int b = odd_nodes[j];
+                        if (avoid_existing_edge && neighbors[a].count(b))
+                            continue;
+
+                        const auto& pa = result.dedup.canonical_coords[a];
+                        const auto& pb = result.dedup.canonical_coords[b];
+                        const double dx = pa[0] - pb[0];
+                        const double dy = pa[1] - pb[1];
+                        const double dz = pa[2] - pb[2];
+                        const double dist2 = dx * dx + dy * dy + dz * dz;
+                        if (dist2 < best_dist2) {
+                            best_dist2 = dist2;
+                            best_j = j;
+                        }
+                    }
+                };
+
+                // 优先连非已存在边，避免对 set 计度模型无效。
+                try_pick(true);
+                if (best_j == -1)
+                    try_pick(false);
+
+                if (best_j == -1)
+                    continue;
+
+                const int b = odd_nodes[best_j];
+                result.topo.emplace_back(a, b);
+                degree[a] += 1;
+                degree[b] += 1;
+                neighbors[a].insert(b);
+                neighbors[b].insert(a);
+                matched[i] = true;
+                matched[best_j] = true;
+            }
+
+            int odd_after_patch = 0;
+            for (int i = 0; i < num_nodes; ++i) {
+                if ((degree[i] & 1) == 1)
+                    odd_after_patch += 1;
+            }
+            if (odd_after_patch > 0) {
+                warnings +=
+                    " Remaining odd-degree nodes=" + std::to_string(odd_after_patch) + ".";
+            }
+        }
+        result.message.append(warnings);
+    }
+
     get_all_loops(num_nodes, result.topo, result.loops, result.dangling_chains);
 
     if (result.loops.empty()) {
-        result.message = "no loops found (graph may be disconnected or topology invalid)";
+        result.message.append(
+            "no loops found (graph may be disconnected or topology invalid)");
         return result;
     }
 
