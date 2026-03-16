@@ -10,6 +10,7 @@
 #include <Eigen/Core>
 
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <limits>
 #include <set>
@@ -22,6 +23,58 @@
 namespace endpoint_dedup {
 
 namespace detail {
+
+struct ExactCoordKey {
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+    bool operator==(const ExactCoordKey& o) const {
+        return x == o.x && y == o.y && z == o.z;
+    }
+};
+
+struct ExactCoordKeyHash {
+    std::size_t operator()(const ExactCoordKey& k) const {
+        std::size_t h = 0;
+        auto combine = [&](double v) {
+            h ^= std::hash<double>{}(v) + 0x9e3779b9ull + (h << 6) + (h >> 2);
+        };
+        combine(k.x);
+        combine(k.y);
+        combine(k.z);
+        return h;
+    }
+};
+
+inline void rebuild_canonical_map(
+    const std::vector<TiGER::LineMesh>&      boundaries,
+    std::vector<std::vector<int>>&           canonical_id_map,
+    std::vector<std::array<double, 3>>&      canonical_coords)
+{
+    canonical_id_map.clear();
+    canonical_coords.clear();
+    canonical_id_map.resize(boundaries.size());
+
+    std::unordered_map<ExactCoordKey, int, ExactCoordKeyHash> key_to_id;
+    for (int i = 0; i < static_cast<int>(boundaries.size()); ++i) {
+        const auto& lm = boundaries[i];
+        auto& id_map = canonical_id_map[i];
+        id_map.resize(lm.coord.size());
+        for (int j = 0; j < static_cast<int>(lm.coord.size()); ++j) {
+            const ExactCoordKey key {lm.coord[j][0], lm.coord[j][1], lm.coord[j][2]};
+            auto it = key_to_id.find(key);
+            int cid;
+            if (it == key_to_id.end()) {
+                cid = static_cast<int>(canonical_coords.size());
+                canonical_coords.push_back(lm.coord[j]);
+                key_to_id[key] = cid;
+            } else {
+                cid = it->second;
+            }
+            id_map[j] = cid;
+        }
+    }
+}
 
 inline void dfs_loop_iterative(
     int                              start,
@@ -105,9 +158,12 @@ inline bool get_all_loops(
     for (const auto& edge : topo) {
         const int a = edge.x();
         const int b = edge.y();
+        if (a < 0 || b < 0 || a >= num_nodes || b >= num_nodes)
+            continue;
         graph[a].push_back(b);
         graph[b].push_back(a);
-        
+        point_degree[a] += 1;
+        point_degree[b] += 1;
     }
 
     for (int i = 0; i < num_nodes; ++i) {
@@ -165,7 +221,8 @@ struct DuplicateTopoEdgeRecord {
 struct LoopDetectionResult {
     bool                                   ok = false;
     std::string                            message;
-    DedupeResult                           dedup;
+    std::vector<std::vector<int>>          canonical_id_map;
+    std::vector<std::array<double, 3>>     canonical_coords;
     std::vector<Eigen::Vector2i>           topo;
     std::vector<DuplicateTopoEdgeRecord>   duplicate_topo_edges;
     std::vector<std::vector<int>>          loops;
@@ -176,25 +233,25 @@ struct LoopDetectionResult {
 };
 
 inline LoopDetectionResult detect_loops(
-    std::vector<TiGER::LineMesh>& boundaries,
-    bool                          enable_loop_patch = false)
+    std::vector<TiGER::LineMesh>& boundaries)
 {
     LoopDetectionResult result;
     result.boundaries = &boundaries;
-    std::string warnings;
 
     if (boundaries.empty()) {
         result.message = "empty boundaries";
         return result;
     }
-
-    result.dedup = dedupe_endpoints(boundaries);
+    detail::rebuild_canonical_map(
+        boundaries,
+        result.canonical_id_map,
+        result.canonical_coords);
 
     const int num_boundaries = static_cast<int>(boundaries.size());
     std::set<std::pair<int, int>> seen_topo_edges;
     for (int i = 0; i < num_boundaries; ++i) {
         const auto& line_mesh = boundaries[i];
-        const auto& id_map    = result.dedup.canonical_id_map[i];
+        const auto& id_map    = result.canonical_id_map[i];
         if (id_map.empty())
             continue;
 
@@ -229,96 +286,7 @@ inline LoopDetectionResult detect_loops(
         
     }
 
-    const int num_nodes = static_cast<int>(result.dedup.canonical_coords.size());
-
-    if (enable_loop_patch && num_nodes > 0) {
-        std::vector<int>            degree(num_nodes, 0);
-        std::vector<std::set<int>>  neighbors(num_nodes);
-
-        for (const auto& edge : result.topo) {
-            const int a = edge.x();
-            const int b = edge.y();
-            if (a < 0 || b < 0 || a >= num_nodes || b >= num_nodes || a == b)
-                continue;
-            degree[a] += 1;
-            degree[b] += 1;
-            neighbors[a].insert(b);
-            neighbors[b].insert(a);
-        }
-
-        std::vector<int> odd_nodes;
-        odd_nodes.reserve(num_nodes);
-        for (int i = 0; i < num_nodes; ++i) {
-            if ((degree[i] & 1) == 1)
-                odd_nodes.push_back(i);
-        }
-
-        if (!odd_nodes.empty()) {
-            warnings = "Odd-degree nodes detected, starting loop patching.";
-            std::cerr << "[endpoint_dedup] warning: "
-                      << warnings << std::endl;
-
-            std::vector<bool> matched(odd_nodes.size(), false);
-            for (int i = 0; i < static_cast<int>(odd_nodes.size()); ++i) {
-                if (matched[i])
-                    continue;
-
-                const int a = odd_nodes[i];
-                int best_j = -1;
-                double best_dist2 = std::numeric_limits<double>::max();
-
-                auto try_pick = [&](bool avoid_existing_edge) {
-                    for (int j = i + 1; j < static_cast<int>(odd_nodes.size()); ++j) {
-                        if (matched[j])
-                            continue;
-
-                        const int b = odd_nodes[j];
-                        if (avoid_existing_edge && neighbors[a].count(b))
-                            continue;
-
-                        const auto& pa = result.dedup.canonical_coords[a];
-                        const auto& pb = result.dedup.canonical_coords[b];
-                        const double dx = pa[0] - pb[0];
-                        const double dy = pa[1] - pb[1];
-                        const double dz = pa[2] - pb[2];
-                        const double dist2 = dx * dx + dy * dy + dz * dz;
-                        if (dist2 < best_dist2) {
-                            best_dist2 = dist2;
-                            best_j = j;
-                        }
-                    }
-                };
-
-                // 优先连非已存在边，避免对 set 计度模型无效。
-                try_pick(true);
-                if (best_j == -1)
-                    try_pick(false);
-
-                if (best_j == -1)
-                    continue;
-
-                const int b = odd_nodes[best_j];
-                result.topo.emplace_back(a, b);
-                degree[a] += 1;
-                degree[b] += 1;
-                neighbors[a].insert(b);
-                neighbors[b].insert(a);
-                matched[i] = true;
-                matched[best_j] = true;
-            }
-
-            int odd_after_patch = 0;
-            for (int i = 0; i < num_nodes; ++i) {
-                if ((degree[i] & 1) == 1)
-                    odd_after_patch += 1;
-            }
-            if (odd_after_patch > 0) {
-                warnings +=
-                    " Remaining odd-degree nodes=" + std::to_string(odd_after_patch) + ".";
-            }
-        }
-        result.message.append(warnings);
-    }
+    const int num_nodes = static_cast<int>(result.canonical_coords.size());
 
     get_all_loops(num_nodes, result.topo, result.loops, result.dangling_chains);
 
@@ -335,7 +303,7 @@ inline LoopDetectionResult detect_loops(
         const int size = static_cast<int>(loop_nodes.size());
         loop_mesh.coord.reserve(size);
         for (int node_id : loop_nodes)
-            loop_mesh.coord.push_back(result.dedup.canonical_coords[node_id]);
+            loop_mesh.coord.push_back(result.canonical_coords[node_id]);
         loop_mesh.segments.reserve(size);
         for (int k = 0; k < size; ++k)
             loop_mesh.segments.push_back({k, (k + 1) % size});
@@ -350,7 +318,7 @@ inline LoopDetectionResult detect_loops(
             const int size = static_cast<int>(chain.size());
             chain_mesh.coord.reserve(size);
             for (int node_id : chain)
-                chain_mesh.coord.push_back(result.dedup.canonical_coords[node_id]);
+                chain_mesh.coord.push_back(result.canonical_coords[node_id]);
             chain_mesh.segments.reserve(size > 0 ? size - 1 : 0);
             for (int k = 0; k + 1 < size; ++k)
                 chain_mesh.segments.push_back({k, k + 1});
@@ -366,9 +334,7 @@ inline LoopDetectionResult detect_loops(
     }
 
     std::ostringstream oss;
-    oss << "ok | " << result.loops.size() << " loop(s) | "
-        << result.dedup.num_merges << " point-pair(s) merged"
-        << " | eps=" << result.dedup.merge_tol_used;
+    oss << "ok | " << result.loops.size() << " loop(s) | ";
     result.ok = true;
     result.message = oss.str();
     return result;

@@ -141,6 +141,13 @@ public:
                     geometry.curves_[i], scaled_fn, curve_args, segments[i]);
             }
 
+            endpoint_dedup::DedupeResult global_dedup =
+                endpoint_dedup::dedupe_endpoints(segments);
+            log_buf << "[API] Global endpoint normalize: merges="
+                    << global_dedup.num_merges
+                    << "  eps=" << global_dedup.merge_tol_used
+                    << "  endpoints=" << global_dedup.num_endpoints << "\n";
+
             std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(
                 geometry.surfaces_.size());
             for (int i = 0; i < static_cast<int>(geometry.topo_surf_to_curves_.size()); ++i) {
@@ -159,22 +166,8 @@ public:
                              << " -- preprocessing failed.\n";
                     dump_loop_fail_diag(attempt, i, surface_boundaries[i], res);
                     save_face_geometry(geometry, i, attempt);
-
-                    log_buf << "[API] Retry loop detect with loop-patch\n";
-                    res = endpoint_dedup::detect_loops(surface_boundaries[i], true);
-                    if (!res.ok) {
-                        log_buf << "[API] Face " << i
-                                 << " loop detection with patch FAILED: " << res.message
-                                 << " -- preprocessing failed.\n";
-                        dump_loop_fail_diag(attempt, i, surface_boundaries[i], res);
-                        save_face_geometry(geometry, i, attempt);
-                        preprocess_ok = false;
-                        break;
-                    } else {
-                        log_buf << "[API] Face " << i
-                                 << " loop detection with patch SUCCEEDED: " << res.message
-                                 << "\n";
-                    }
+                    preprocess_ok = false;
+                    break;
                 }
 
                 if (!surface_mesh_utils::check_boundary_self_intersection(
@@ -374,8 +367,7 @@ private:
         const std::vector<TiGER::LineMesh>&        boundary,
         const endpoint_dedup::LoopDetectionResult& res)
     {
-        const auto& coords = res.dedup.canonical_coords;
-        const double eps   = res.dedup.merge_tol_used;
+        const auto& coords = res.canonical_coords;
 
         auto dump_id_sequence = [&](const std::vector<int>& ids, const char* indent) {
             log_buf << indent << "canonical_ids=[";
@@ -393,8 +385,6 @@ private:
         log_buf << "Attempt: " << attempt << "\n";
         log_buf << "Face Index: " << face_idx << "\n";
         log_buf << "Failure Reason: " << res.message << "\n";
-        log_buf << "Endpoint Merge Tolerance: " << eps << "\n";
-        log_buf << "Endpoint Merge Count: " << res.dedup.num_merges << "\n";
         log_buf << "Canonical Node Count: " << coords.size() << "\n";
 
         log_buf << "\n1. Canonical Node Map (count=" << coords.size() << ")\n";
@@ -406,7 +396,7 @@ private:
 
         log_buf << "\n2. Raw Boundaries (count=" << boundary.size() << ")\n";
         for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
-            const auto& ids = res.dedup.canonical_id_map[k];
+            const auto& ids = res.canonical_id_map[k];
             log_buf << "  boundary[" << k << "] points=" << ids.size() << "\n";
             dump_id_sequence(ids, "    ");
         }
@@ -478,9 +468,7 @@ private:
 
                 log_buf << "  chain[" << fe.chain << "] free_end_node=" << fe.node
                          << ", nearest_node=" << nearest
-                         << ", gap=" << min_dist
-                         << ", gap/eps=" << (eps > 0.0 ? min_dist / eps : 0.0)
-                         << ", suggested_min_eps=" << min_dist * 1.01;
+                         << ", gap=" << min_dist;
                 if (pair_chain >= 0)
                     log_buf << ", likely paired with chain[" << pair_chain << "] free end";
                 log_buf << "\n";
