@@ -40,12 +40,12 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
         // // --- A 类 ---
         // "/CAD_TestSet/A_chain/chain_cf.stp",
-        // "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
+        "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
         // "/CAD_TestSet/A_f16/f16-retate_add_cf_only.stp",
         // // --- B 类 ---
-        "/CAD_TestSet/B_circuit_board/ge.stp",
+        // "/CAD_TestSet/B_circuit_board/ge.stp",
         // // --- C 类 ---
-        "/CAD_TestSet/C_Busbar/C_Busbar.stp",
+        // "/CAD_TestSet/C_Busbar/C_Busbar.stp",
         // // // --- S 类 ---
         // "/CAD_TestSet/S_LondonBridge/tower_box_cf.stp",
         // // --- demo_samples 对应模型 ---

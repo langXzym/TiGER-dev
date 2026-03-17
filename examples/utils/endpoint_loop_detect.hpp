@@ -5,7 +5,7 @@
  * @brief 基于端点去重结果的拓扑建图、绕环检测与悬挂链诊断。
  */
 
-#include "endpoint_dedup.hpp"
+#include "tiger.h"
 
 #include <Eigen/Core>
 
@@ -20,7 +20,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace endpoint_dedup {
+namespace endpoint_loop_detect {
 
 namespace detail {
 

@@ -387,7 +387,7 @@ enum class LoopType {
  * @return 与 res.loops_lm 等长的类型列表；为空时返回空列表
  */
 inline std::vector<LoopType> classify_loop_orientations(
-    const endpoint_dedup::LoopDetectionResult&      res,
+    const endpoint_loop_detect::LoopDetectionResult&      res,
     const std::shared_ptr<TiGER::GeometrySurface>&  surface,
     double                                          proj_eps = 1e-6)
 {

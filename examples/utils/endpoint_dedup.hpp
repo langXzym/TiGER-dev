@@ -18,28 +18,137 @@
  */
 
 #include "tiger.h"
-
+#include "endpoint_loop_detect.hpp"
+#include "surface_mesh_utils.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
 namespace endpoint_dedup {
+
+struct Idcoord{
+    int id;
+    std::array<double, 3> coord;
+};
+
+struct IdLineMesh{
+    std::vector<Idcoord> id_coord;
+    TiGER::LineMesh toLineMesh(){
+        TiGER::LineMesh lm;
+        for(const auto& idcoord : id_coord){
+            lm.coord.push_back(idcoord.coord);
+        }
+        for(int i = 0; i + 1 < lm.coord.size(); ++i){
+            lm.segments.push_back({i, i + 1});
+        }
+        return lm;
+    }
+};
+
+struct curve_index{
+    int curveId;
+    int index;
+};
+
+struct topoMap{
+public:
+    std::unordered_map<int,int> curve_gtol;    
+    std::unordered_map<int,int> curve_ltog;
+    std::vector<IdLineMesh> idLineMeshes;
+
+    // topoMap(const std::unordered_map<int,int>& curve_ltog_,
+    //         const std::unordered_map<int,int>& curve_gtol_)
+    // {
+    //     curve_ltog = curve_ltog_;
+    //     curve_gtol = curve_gtol_;
+    // }
+
+    topoMap(std::vector<int>& curves){
+        int curve_count = 0;
+        for (const auto& curve_id : curves) {
+            curve_ltog[curve_count] = curve_id;
+            curve_gtol[curve_id] = curve_count;
+            idLineMeshes.emplace_back(global_idLineMeshes()[curve_id]);
+            ++curve_count;
+        }
+    }
+    void coord_write(const int global_id, std::array<double, 3>& coord){
+        auto it = coordId_to_gcurveIndex().find(global_id);
+        if(it != coordId_to_gcurveIndex().end()){
+            int gcurveId = it->second.curveId;
+            int index = it->second.index;
+            global_idLineMeshes()[gcurveId].id_coord[index].coord = coord;
+            int lcurveId = curve_gtol[gcurveId];
+            idLineMeshes[lcurveId].id_coord[index].coord = coord;
+            id_to_coord()[global_id] = coord;
+        }
+    }
+
+    curve_index coorId_to_lcurveIndex(const int global_id){
+        auto it = coordId_to_gcurveIndex().find(global_id);
+        if(it != coordId_to_gcurveIndex().end()){
+            int gcurveId = it->second.curveId;
+            int index = it->second.index;
+            int lcurveId = curve_gtol[gcurveId];
+            return curve_index{lcurveId, index};
+        }
+        return curve_index{-1, -1};
+    }
+
+    static int& global_count(){
+        static int value = 0;
+        return value;
+    }
+    static std::unordered_map<int, std::array<double, 3>>& id_to_coord(){
+        static std::unordered_map<int, std::array<double, 3>> value;
+        return value;
+    }
+    static std::vector<IdLineMesh>& global_idLineMeshes(){
+        static std::vector<IdLineMesh> value;
+        return value;
+    }
+    static std::unordered_map<int, curve_index>& coordId_to_gcurveIndex(){
+        static std::unordered_map<int, curve_index> value;
+        return value;
+    }
+    static void init_global_map(const std::vector<TiGER::LineMesh>& lineMeshes){
+        // global_IdLineMeshes.reserve(boundaries.size());
+        int offset = 0;
+        global_idLineMeshes().assign(lineMeshes.size(), IdLineMesh());
+        id_to_coord().clear();
+        coordId_to_gcurveIndex().clear();
+        for (int i = 0; i < static_cast<int>(lineMeshes.size()); ++i) {
+            for(int j = 0; j < static_cast<int>(lineMeshes[i].coord.size()); ++j){
+                int global_id = offset + j;
+                id_to_coord()[global_id] = lineMeshes[i].coord[j];
+                global_idLineMeshes()[i].id_coord.push_back({global_id, lineMeshes[i].coord[j]});
+                coordId_to_gcurveIndex()[global_id] = curve_index{i,j};
+            }
+            offset += lineMeshes[i].coord.size();
+        }
+        global_count() = offset;
+    }
+};
 
 // ================================================================
 // 1. Union-Find（路径压缩 + 按秩合并）
 // ================================================================
 
 struct UnionFind {
-    std::vector<int> parent, rank_;
+    std::vector<int> parent;
+    std::vector<std::vector<int>> ids; // 每个分量包含的原始 ID 列表
 
-    explicit UnionFind(int n) : parent(n), rank_(n, 0)
+    explicit UnionFind(int n) : parent(n), ids(n, std::vector<int>())
     {
-        for (int i = 0; i < n; ++i)
+        for (int i = 0; i < n; ++i){
             parent[i] = i;
+            ids[i].push_back(i);
+        }
     }
 
     int find(int x)
@@ -51,17 +160,23 @@ struct UnionFind {
         return x;
     }
 
-    void unite(int a, int b)
+    void unite(int a, int b, std::shared_ptr<topoMap> topo = nullptr)
     {
+        int x = a,y = b;
         a = find(a);
         b = find(b);
         if (a == b)
             return;
-        if (rank_[a] < rank_[b])
+        if (ids[a] < ids[b])
             std::swap(a, b);
         parent[b] = a;
-        if (rank_[a] == rank_[b])
-            ++rank_[a];
+        if(topo){
+            for(auto idx: ids[b]){
+                topo->coord_write(idx, topoMap::id_to_coord()[a]);
+            }
+        }
+        ids[a].insert(ids[a].end(), ids[b].begin(), ids[b].end());
+        ids[b].clear();
     }
 
     bool same(int a, int b) { return find(a) == find(b); }
@@ -91,6 +206,59 @@ struct DedupeResult {
     int                                    num_merges     = 0;   ///< 发生合并的配对数
     int                                    num_endpoints  = 0;   ///< 合并前端点总数（每条曲线首尾）
     std::vector<MergeRecord>               merge_log;            ///< 每次实际合并的详情
+    bool check_ok = true; ///< 合并后检查结果（如 self-intersection 检测），true=通过，false=未通过
+};
+
+inline double get_eps_by_min(std::vector<TiGER::LineMesh>& boundaries) {
+    double d_min_seg = std::numeric_limits<double>::max();
+    for (const auto& lm : boundaries) {
+        for (std::size_t k = 1; k < lm.coord.size(); ++k) {
+            const auto& a  = lm.coord[k - 1];
+            const auto& b  = lm.coord[k];
+            const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+            const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > 0.0 && d < d_min_seg)
+                d_min_seg = d;
+        }
+    }
+    if (d_min_seg == std::numeric_limits<double>::max() || d_min_seg <= 0.0)
+        d_min_seg = 1.0;
+    return d_min_seg * 0.5;
+};
+inline double get_eps_by_avg(std::vector<TiGER::LineMesh>& boundaries) {
+    double d_sum = 0.0;
+    int count = 0;
+    for (const auto& lm : boundaries) {
+        for(std::size_t k = 1; k < lm.coord.size(); ++k) {
+            const auto& a  = lm.coord[k - 1];
+            const auto& b  = lm.coord[k];
+            const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+            const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > 0.0) {
+                d_sum += d;
+                count ++;
+            }
+        }
+    }
+    if (count > 0)
+        return d_sum / count * 0.5;
+    return 1.0;
+};
+inline double get_eps_by_max(std::vector<TiGER::LineMesh>& boundaries) {
+    double d_max_seg = 0.0;
+    for (const auto& lm : boundaries) {
+        for (std::size_t k = 1; k < lm.coord.size(); ++k) {
+            const auto& a  = lm.coord[k - 1];
+            const auto& b  = lm.coord[k];
+            const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+            const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (d > d_max_seg)
+                d_max_seg = d;
+        }
+    }
+    if (d_max_seg <= 0.0)
+        d_max_seg = 1.0;
+    return d_max_seg * 0.5;
 };
 
 // ================================================================
@@ -109,122 +277,226 @@ struct DedupeResult {
  * @param[in,out] boundaries  边界 LineMesh 列表（仅首尾端点将被就地修改为规范坐标）
  * @return DedupeResult       合并元信息
  */
-inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,
-            std::vector<std::vector<int>>& topo_surf_to_curves_,
-            std::ostream* log_stream = nullptr)
+inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry,std::ostream* log_stream = nullptr)
 {
+    std::vector<std::vector<int>>& topo_surf_to_curves_ = geometry.topo_surf_to_curves_;
     topoMap::init_global_map(boundaries);
+    std::vector<IdLineMesh>& gidLineMeshes = topoMap::global_idLineMeshes();
     DedupeResult result;
-    const int N = static_cast<int>(boundaries.size());
+    const int N = static_cast<int>(gidLineMeshes.size());
     if (N == 0)
         return result;
 
-    struct EndpointRef {
-        int lm_idx = -1;
-        int pt_idx = -1;
-    };
-
-    std::vector<EndpointRef> endpoint_refs;
+    std::vector<Idcoord> endpoint_refs;
     endpoint_refs.reserve(static_cast<std::size_t>(N) * 2);
     for (int i = 0; i < N; ++i) {
-        const int sz = static_cast<int>(boundaries[i].coord.size());
+        const int sz = static_cast<int>(gidLineMeshes[i].id_coord.size());
         if (sz <= 0)
             continue;
-        endpoint_refs.push_back({i, 0});
+        endpoint_refs.push_back(gidLineMeshes[i].id_coord[0]);
         if (sz > 1)
-            endpoint_refs.push_back({i, sz - 1});
+            endpoint_refs.push_back(gidLineMeshes[i].id_coord[sz - 1]);
     }
 
     const int total_endpoints = static_cast<int>(endpoint_refs.size());
     result.num_endpoints = total_endpoints;
     if (total_endpoints == 0)
         return result;
-
-    std::vector<std::array<double, 3>> endpoint_pts(total_endpoints);
-    for (int i = 0; i < total_endpoints; ++i) {
-        const auto& ref = endpoint_refs[i];
-        endpoint_pts[i] = boundaries[ref.lm_idx].coord[ref.pt_idx];
-    }
-
-    // ---- 步骤 2：计算自适应阈值 eps = d_min_seg * 0.1 ----
-    double d_min_seg = std::numeric_limits<double>::max();
-    for (int i = 0; i < N; ++i) {
-        const auto& lm = boundaries[i];
-        if (!lm.segments.empty()) {
-            for (const auto& seg : lm.segments) {
-                const auto& a  = lm.coord[seg[0]];
-                const auto& b  = lm.coord[seg[1]];
-                const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-                const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
-                if (d > 0.0 && d < d_min_seg)
-                    d_min_seg = d;
-            }
-        } else {
-            // segments是空的，是否会出问题？
-            for (std::size_t k = 1; k < lm.coord.size(); ++k) {
-                const auto& a  = lm.coord[k - 1];
-                const auto& b  = lm.coord[k];
-                const double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
-                const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
-                if (d > 0.0 && d < d_min_seg)
-                    d_min_seg = d;
-            }
-        }
-    }
-    if (d_min_seg == std::numeric_limits<double>::max() || d_min_seg <= 0.0)
-        d_min_seg = 1.0;
-    const double eps      = d_min_seg * 0.1;
+    // ---- 步骤 2：计算自适应阈值 eps ----
+    const double eps      = get_eps_by_avg(boundaries);
     result.merge_tol_used = eps;
 
+    std::ostream& log_buf = log_stream ? *log_stream : std::cout;
     // ---- 步骤 3：O(E^2) 暴力最近邻并查集 ----
-    UnionFind uf(total_endpoints);
-    for (int i = 0; i < total_endpoints; ++i) {
-        const auto& pi = endpoint_pts[i];
-        const int   lm_i = endpoint_refs[i].lm_idx;
+    UnionFind uf(topoMap::global_count());
+    int surface_idx = -1;
+    std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(geometry.surfaces_.size());
+    for(auto& curves : topo_surf_to_curves_) {
+        surface_idx ++;
+        topoMap topo(curves);
+        auto& idBoundaries = topo.idLineMeshes;
+        std::vector<Idcoord> endpoints;
 
-        int best_j = -1;
-        double best_dist2_any = std::numeric_limits<double>::max();
+        endpoints.reserve(static_cast<std::size_t>(idBoundaries.size()) * 2);
 
-        for (int j = 0; j < total_endpoints; ++j) {
-            if (j == i)
-                continue;
-            const auto& pj = endpoint_pts[j];
-            const double dx = pi[0] - pj[0];
-            const double dy = pi[1] - pj[1];
-            const double dz = pi[2] - pj[2];
-            const double dist2 = dx * dx + dy * dy + dz * dz;
+        for (int i = 0; i < static_cast<int>(idBoundaries.size()); ++i) {
+            const int sz = static_cast<int>(idBoundaries[i].id_coord.size());
+            if (sz <= 0) continue;
+            endpoints.push_back(idBoundaries[i].id_coord[0]);
+            if (sz > 1) endpoints.push_back(idBoundaries[i].id_coord[sz - 1]);
+        }
 
-            if (dist2 < best_dist2_any) {
-                best_dist2_any = dist2;
-                best_j = j;
+        const int num_endpoints = static_cast<int>(endpoints.size());
+
+        std::vector<bool> merged(num_endpoints, false);
+
+        for (int i = 0; i < num_endpoints; ++i) {
+            int best_j = -1;
+            double best_dist2_any = std::numeric_limits<double>::max();
+            for (int j = 0; j < num_endpoints; ++j) {
+                if(j == i) continue;
+                const auto& pi = endpoints[i].coord;
+                const auto& pj = endpoints[j].coord;
+                const double dx = pi[0] - pj[0];
+                const double dy = pi[1] - pj[1];
+                const double dz = pi[2] - pj[2];
+                const double dist2 = dx * dx + dy * dy + dz * dz;
+                if(dist2 < eps * eps) {
+                    if (!uf.same(i, j)) {
+                        uf.unite(i, j, std::make_shared<topoMap>(topo));
+                        ++result.num_merges;
+                    }
+                    merged[i] = true;
+                }else if (dist2 < best_dist2_any) {
+                    best_dist2_any = dist2;
+                    best_j = j;
+                }
+            }
+            if(!merged[i] && best_j >= 0) {
+                const auto& pi = endpoints[i].coord;
+                const auto& pj = endpoints[best_j].coord;
+                const double dx = pi[0] - pj[0];
+                const double dy = pi[1] - pj[1];
+                const double dz = pi[2] - pj[2];
+                const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                curve_index ci_i = topo.coorId_to_lcurveIndex(endpoints[i].id);
+                curve_index ci_j = topo.coorId_to_lcurveIndex(endpoints[best_j].id);
+                log_buf << "[endpoint_dedup] warning: forced endpoint merge over eps"
+                        << " | dist=" << dist
+                        << " | eps=" << eps
+                        << " | A=(lm" << ci_i.curveId
+                        << ",pt" << ci_i.index << ")"
+                        << " | B=(lm" << ci_j.curveId
+                        << ",pt" << ci_j.index << ")";
+                if (!uf.same(i, best_j)) {
+                    uf.unite(i, best_j, std::make_shared<topoMap>(topo));
+                    ++result.num_merges;
+                }
+                merged[i] = true;
             }
         }
 
-        if (best_j < 0)
-            continue;
+        std::vector<Idcoord> unmerged_endpoints;
+        for(int i = 0;i < num_endpoints;i ++){
+            if(!merged[i]){
+                unmerged_endpoints.push_back(endpoints[i]);
+            }
+        }
         
-        const double dist = std::sqrt(best_dist2_any);
-        if (dist > eps) {
-            std::ostream* out = log_stream ? log_stream : &std::cerr;
-            (*out) << "[endpoint_dedup] warning: forced endpoint merge over eps"
-                   << " | dist=" << dist
-                   << " | eps=" << eps
-                   << " | A=(lm" << endpoint_refs[i].lm_idx
-                   << ",pt" << endpoint_refs[i].pt_idx << ")"
-                   << " | B=(lm" << endpoint_refs[best_j].lm_idx
-                   << ",pt" << endpoint_refs[best_j].pt_idx << ")"
-                   << std::endl;
+        if(!unmerged_endpoints.empty()){
+            log_buf << "[endpoint_dedup] warning: " << unmerged_endpoints.size() << 
+            " endpoint(s) not merged for surface " << surface_idx << " with curves: ";
+            for(const auto& idcoord : unmerged_endpoints){
+                curve_index ci = topo.coorId_to_lcurveIndex(idcoord.id);
+                log_buf << "(lm" << ci.curveId << ",pt" << ci.index << ") " <<
+                "coord = (" << idcoord.coord[0] << "," << idcoord.coord[1] << "," << idcoord.coord[2] << ") ";
+            }
+            log_buf << std::endl;
         }
 
-        if (!uf.same(i, best_j)) {
-            uf.unite(i, best_j);
-            ++result.num_merges;
-            result.merge_log.push_back(
-                {endpoint_refs[i].lm_idx, endpoint_refs[i].pt_idx,
-                 endpoint_refs[best_j].lm_idx, endpoint_refs[best_j].pt_idx,
-                 endpoint_pts[i], endpoint_pts[best_j], dist});
+        for(auto& idLineMesh : idBoundaries){
+            surface_boundaries[surface_idx].push_back(idLineMesh.toLineMesh());
+        }
+
+        endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(surface_boundaries[surface_idx]);
+        if (!res.ok) {
+            log_buf << "[Dedup checker First] Face " << surface_idx
+                        << " loop detection FAILED: " << res.message
+                        << " -- preprocessing failed.\n";
+            result.check_ok = false;
+            return result;
+        }
+
+        if (!surface_mesh_utils::check_boundary_self_intersection(
+                geometry.surfaces_[surface_idx], surface_boundaries[surface_idx])) {
+            log_buf << "[Dedup checker First] Face " << surface_idx
+                        << " boundary self-intersection check FAILED -- preprocessing failed.\n";
+            result.check_ok = false;
+            return result;
         }
     }
+
+    surface_boundaries.clear();
+    surface_boundaries.resize(geometry.surfaces_.size());
+    for(int i = 0;i < static_cast<int>(geometry.topo_surf_to_curves_.size());i ++){
+        for(int curve_idx : geometry.topo_surf_to_curves_[i]){
+            surface_boundaries[i].push_back(topoMap::global_idLineMeshes()[curve_idx].toLineMesh());
+        }
+
+        endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(surface_boundaries[i]);
+        if (!res.ok) {
+            log_buf << "[Dedup checker Second] Face " << i
+                        << " loop detection FAILED: " << res.message
+                        << " -- preprocessing failed.\n";
+            result.check_ok = false;
+            return result;
+        }
+        if (!surface_mesh_utils::check_boundary_self_intersection(
+            geometry.surfaces_[i], surface_boundaries[i])) {
+            log_buf << "[Dedup checker Second] Face " << i
+                        << " boundary self-intersection check FAILED -- preprocessing failed.\n";
+            result.check_ok = false;
+            return result;
+        }
+    }
+    // 将合并后的坐标全部写回 原boundaries（所有）
+    auto& myboundaries = topoMap::global_idLineMeshes();
+    for(int i = 0;i < boundaries.size();i ++){
+        auto& lm = boundaries[i];
+        for(int j = 0;j < lm.coord.size();j ++){
+            lm.coord[j] = myboundaries[i].id_coord[j].coord;
+        }
+    }
+    return result;
+
+
+    // for (int i = 0; i < total_endpoints; ++i) {
+    //     const auto& pi = endpoint_refs[i];
+    //     const int   lm_i = endpoint_refs[i].
+
+    //     int best_j = -1;
+    //     double best_dist2_any = std::numeric_limits<double>::max();
+
+    //     for (int j = 0; j < total_endpoints; ++j) {
+    //         if (j == i)
+    //             continue;
+    //         const auto& pj = endpoint_pts[j];
+    //         const double dx = pi[0] - pj[0];
+    //         const double dy = pi[1] - pj[1];
+    //         const double dz = pi[2] - pj[2];
+    //         const double dist2 = dx * dx + dy * dy + dz * dz;
+
+    //         if (dist2 < best_dist2_any) {
+    //             best_dist2_any = dist2;
+    //             best_j = j;
+    //         }
+    //     }
+
+    //     if (best_j < 0)
+    //         continue;
+        
+    //     const double dist = std::sqrt(best_dist2_any);
+    //     if (dist > eps) {
+    //         std::ostream* out = log_stream ? log_stream : &std::cerr;
+    //         (*out) << "[endpoint_dedup] warning: forced endpoint merge over eps"
+    //                << " | dist=" << dist
+    //                << " | eps=" << eps
+    //                << " | A=(lm" << endpoint_refs[i].lm_idx
+    //                << ",pt" << endpoint_refs[i].pt_idx << ")"
+    //                << " | B=(lm" << endpoint_refs[best_j].lm_idx
+    //                << ",pt" << endpoint_refs[best_j].pt_idx << ")"
+    //                << std::endl;
+    //     }
+
+    //     if (!uf.same(i, best_j)) {
+    //         uf.unite(i, best_j);
+    //         ++result.num_merges;
+    //         result.merge_log.push_back(
+    //             {endpoint_refs[i].lm_idx, endpoint_refs[i].pt_idx,
+    //              endpoint_refs[best_j].lm_idx, endpoint_refs[best_j].pt_idx,
+    //              endpoint_pts[i], endpoint_pts[best_j], dist});
+    //     }
+    // }
 
     // for(int i = 0; i < total_endpoints; ++i) {
     //     if (best_match[i] >= 0) {
@@ -258,99 +530,45 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,
     // }
 
     // ---- 步骤 4：分量中点 ----
-    struct RootAccum {
-        std::array<double, 3> sum {{0.0, 0.0, 0.0}};
-        int count = 0;
-    };
-    std::unordered_map<int, RootAccum> root_accum;
-    root_accum.reserve(static_cast<std::size_t>(total_endpoints));
-    for (int i = 0; i < total_endpoints; ++i) {
-        const int root = uf.find(i);
-        auto& acc = root_accum[root];
-        acc.sum[0] += endpoint_pts[i][0];
-        acc.sum[1] += endpoint_pts[i][1];
-        acc.sum[2] += endpoint_pts[i][2];
-        ++acc.count;
-    }
+    // struct RootAccum {
+    //     std::array<double, 3> sum {{0.0, 0.0, 0.0}};
+    //     int count = 0;
+    // };
+    // std::unordered_map<int, RootAccum> root_accum;
+    // root_accum.reserve(static_cast<std::size_t>(total_endpoints));
+    // for (int i = 0; i < total_endpoints; ++i) {
+    //     const int root = uf.find(i);
+    //     auto& acc = root_accum[root];
+    //     acc.sum[0] += endpoint_pts[i][0];
+    //     acc.sum[1] += endpoint_pts[i][1];
+    //     acc.sum[2] += endpoint_pts[i][2];
+    //     ++acc.count;
+    // }
 
-    std::unordered_map<int, std::array<double, 3>> root_midpoint;
-    root_midpoint.reserve(root_accum.size());
-    for (auto& kv : root_accum) {
-        const int root = kv.first;
-        const auto& acc = kv.second;
-        std::array<double, 3> mid {{
-            acc.sum[0] / static_cast<double>(acc.count),
-            acc.sum[1] / static_cast<double>(acc.count),
-            acc.sum[2] / static_cast<double>(acc.count)}};
-        root_midpoint[root] = mid;
-    }
+    // std::unordered_map<int, std::array<double, 3>> root_midpoint;
+    // root_midpoint.reserve(root_accum.size());
+    // for (auto& kv : root_accum) {
+    //     const int root = kv.first;
+    //     const auto& acc = kv.second;
+    //     std::array<double, 3> mid {{
+    //         acc.sum[0] / static_cast<double>(acc.count),
+    //         acc.sum[1] / static_cast<double>(acc.count),
+    //         acc.sum[2] / static_cast<double>(acc.count)}};
+    //     root_midpoint[root] = mid;
+    // }
 
-    // ---- 步骤 5：仅写回每条 LineMesh 的首尾端点 ----
-    for (int i = 0; i < total_endpoints; ++i) {
-        const int root = uf.find(i);
-        const auto it = root_midpoint.find(root);
-        if (it == root_midpoint.end())
-            continue;
-        const auto& ref = endpoint_refs[i];
-        boundaries[ref.lm_idx].coord[ref.pt_idx] = it->second;
-    }
+    // // ---- 步骤 5：仅写回每条 LineMesh 的首尾端点 ----
+    // for (int i = 0; i < total_endpoints; ++i) {
+    //     const int root = uf.find(i);
+    //     const auto it = root_midpoint.find(root);
+    //     if (it == root_midpoint.end())
+    //         continue;
+    //     const auto& ref = endpoint_refs[i];
+    //     boundaries[ref.lm_idx].coord[ref.pt_idx] = it->second;
+    // }
 
-    return result;
+    // return result;
 }
 
-struct Idcoord{
-    int id;
-    std::array<double, 3> coord;
-};
-
-struct IdLineMesh{
-    std::vector<Idcoord> id_coords;
-    TiGER::LineMesh lm;
-    IdLineMesh(const TiGER::LineMesh& line_mesh) : lm(line_mesh) {}
-};
-
-struct curve_index{
-    int curveId;
-    int index;
-};
-
-struct topoMap{
-public:
-    std::unordered_map<int,int> curve_gtol;    
-    std::unordered_map<int,int> curve_ltog;
-    std::vector<IdLineMesh> idBoundaries;
-
-    topoMap(const std::unordered_map<int,int>& curve_ltog_,
-            const std::unordered_map<int,int>& curve_gtol_)
-    {
-        curve_ltog = curve_ltog_;
-        curve_gtol = curve_gtol_;
-    }
-
-    topoMap(std::vector<int>& topo_surf_to_curves){
-        int curve_count = 0;
-        for (const auto& curve_id : topo_surf_to_curves) {
-            curve_ltog[curve_count] = curve_id;
-            curve_gtol[curve_id] = curve_count;
-            idBoundaries.emplace_back(global_idLineMeshes[curve_id]);
-            ++curve_count;
-        }
-    }
-
-    static std::vector<IdLineMesh> global_idLineMeshes;
-    static std::unordered_map<int, curve_index> coordId_to_gcurveIndex;
-    static void init_global_map(const std::vector<TiGER::LineMesh>& lineMeshes){
-        // global_IdLineMeshes.reserve(boundaries.size());
-        int offset = 0;
-        for (int i = 0; i < static_cast<int>(lineMeshes.size()); ++i) {
-            global_idLineMeshes.emplace_back(IdLineMesh(lineMeshes[i]));
-            for(int j = 0; j < static_cast<int>(lineMeshes[i].coord.size()); ++j){
-                int global_id = offset + j;
-                global_idLineMeshes.back().id_coords.push_back({global_id, lineMeshes[i].coord[j]});
-                coordId_to_gcurveIndex[global_id] = curve_index{i,j};
-            }
-            offset += lineMeshes[i].coord.size();
-        }
-    }
-};
 } // namespace endpoint_dedup
+
