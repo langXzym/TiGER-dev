@@ -109,8 +109,11 @@ struct DedupeResult {
  * @param[in,out] boundaries  边界 LineMesh 列表（仅首尾端点将被就地修改为规范坐标）
  * @return DedupeResult       合并元信息
  */
-inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries, std::ostream* log_stream = nullptr)
+inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,
+            std::vector<std::vector<int>>& topo_surf_to_curves_,
+            std::ostream* log_stream = nullptr)
 {
+    topoMap::init_global_map(boundaries);
     DedupeResult result;
     const int N = static_cast<int>(boundaries.size());
     if (N == 0)
@@ -295,4 +298,59 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries, s
     return result;
 }
 
+struct Idcoord{
+    int id;
+    std::array<double, 3> coord;
+};
+
+struct IdLineMesh{
+    std::vector<Idcoord> id_coords;
+    TiGER::LineMesh lm;
+    IdLineMesh(const TiGER::LineMesh& line_mesh) : lm(line_mesh) {}
+};
+
+struct curve_index{
+    int curveId;
+    int index;
+};
+
+struct topoMap{
+public:
+    std::unordered_map<int,int> curve_gtol;    
+    std::unordered_map<int,int> curve_ltog;
+    std::vector<IdLineMesh> idBoundaries;
+
+    topoMap(const std::unordered_map<int,int>& curve_ltog_,
+            const std::unordered_map<int,int>& curve_gtol_)
+    {
+        curve_ltog = curve_ltog_;
+        curve_gtol = curve_gtol_;
+    }
+
+    topoMap(std::vector<int>& topo_surf_to_curves){
+        int curve_count = 0;
+        for (const auto& curve_id : topo_surf_to_curves) {
+            curve_ltog[curve_count] = curve_id;
+            curve_gtol[curve_id] = curve_count;
+            idBoundaries.emplace_back(global_idLineMeshes[curve_id]);
+            ++curve_count;
+        }
+    }
+
+    static std::vector<IdLineMesh> global_idLineMeshes;
+    static std::unordered_map<int, curve_index> coordId_to_gcurveIndex;
+    static void init_global_map(const std::vector<TiGER::LineMesh>& lineMeshes){
+        // global_IdLineMeshes.reserve(boundaries.size());
+        int offset = 0;
+        for (int i = 0; i < static_cast<int>(lineMeshes.size()); ++i) {
+            global_idLineMeshes.emplace_back(IdLineMesh(lineMeshes[i]));
+            for(int j = 0; j < static_cast<int>(lineMeshes[i].coord.size()); ++j){
+                int global_id = offset + j;
+                global_idLineMeshes.back().id_coords.push_back({global_id, lineMeshes[i].coord[j]});
+                coordId_to_gcurveIndex[global_id] = curve_index{i,j};
+            }
+            offset += lineMeshes[i].coord.size();
+        }
+    }
+};
 } // namespace endpoint_dedup

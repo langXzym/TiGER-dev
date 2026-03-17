@@ -142,7 +142,7 @@ public:
             }
 
             endpoint_dedup::DedupeResult global_dedup =
-                endpoint_dedup::dedupe_endpoints(segments, &log_buf);
+                endpoint_dedup::dedupe_endpoints(segments, geometry.topo_curve_to_surfs_, &log_buf);
             log_buf << "[API] Global endpoint normalize: merges="
                     << global_dedup.num_merges
                     << "  eps=" << global_dedup.merge_tol_used
