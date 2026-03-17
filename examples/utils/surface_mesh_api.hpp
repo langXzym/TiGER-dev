@@ -142,7 +142,7 @@ public:
             }
 
             endpoint_dedup::DedupeResult global_dedup =
-                endpoint_dedup::dedupe_endpoints(segments);
+                endpoint_dedup::dedupe_endpoints(segments, &log_buf);
             log_buf << "[API] Global endpoint normalize: merges="
                     << global_dedup.num_merges
                     << "  eps=" << global_dedup.merge_tol_used
@@ -440,10 +440,9 @@ private:
                 int         nearest  = -1;
 
                 const auto& same_chain = res.dangling_chains[fe.chain];
-                for (int j = 0; j < static_cast<int>(coords.size()); ++j) {
+                for (const auto& fe2 : free_ends) {
+                    int j = fe2.node;
                     if (j == fe.node)
-                        continue;
-                    if (std::find(same_chain.begin(), same_chain.end(), j) != same_chain.end())
                         continue;
                     const auto& pb = coords[j];
                     const double dx = pb[0] - pa[0];
@@ -460,7 +459,7 @@ private:
 
                 int pair_chain = -1;
                 for (const auto& other : free_ends) {
-                    if (other.node == nearest && other.chain != fe.chain) {
+                    if (other.node == nearest) {
                         pair_chain = other.chain;
                         break;
                     }

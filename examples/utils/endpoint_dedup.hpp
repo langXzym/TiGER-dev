@@ -109,7 +109,7 @@ struct DedupeResult {
  * @param[in,out] boundaries  边界 LineMesh 列表（仅首尾端点将被就地修改为规范坐标）
  * @return DedupeResult       合并元信息
  */
-inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
+inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries, std::ostream* log_stream = nullptr)
 {
     DedupeResult result;
     const int N = static_cast<int>(boundaries.size());
@@ -199,17 +199,18 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
 
         if (best_j < 0)
             continue;
-
+        
         const double dist = std::sqrt(best_dist2_any);
         if (dist > eps) {
-            std::cerr << "[endpoint_dedup] warning: forced endpoint merge over eps"
-                      << " | dist=" << dist
-                      << " | eps=" << eps
-                      << " | A=(lm" << endpoint_refs[i].lm_idx
-                      << ",pt" << endpoint_refs[i].pt_idx << ")"
-                      << " | B=(lm" << endpoint_refs[best_j].lm_idx
-                      << ",pt" << endpoint_refs[best_j].pt_idx << ")"
-                      << std::endl;
+            std::ostream* out = log_stream ? log_stream : &std::cerr;
+            (*out) << "[endpoint_dedup] warning: forced endpoint merge over eps"
+                   << " | dist=" << dist
+                   << " | eps=" << eps
+                   << " | A=(lm" << endpoint_refs[i].lm_idx
+                   << ",pt" << endpoint_refs[i].pt_idx << ")"
+                   << " | B=(lm" << endpoint_refs[best_j].lm_idx
+                   << ",pt" << endpoint_refs[best_j].pt_idx << ")"
+                   << std::endl;
         }
 
         if (!uf.same(i, best_j)) {
@@ -221,6 +222,37 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries)
                  endpoint_pts[i], endpoint_pts[best_j], dist});
         }
     }
+
+    // for(int i = 0; i < total_endpoints; ++i) {
+    //     if (best_match[i] >= 0) {
+    //         if(best_match[best_match[i]] == i) {
+    //             int j = best_match[i];
+    //             double dx = endpoint_pts[i][0] - endpoint_pts[j][0];
+    //             double dy = endpoint_pts[i][1] - endpoint_pts[j][1];
+    //             double dz = endpoint_pts[i][2] - endpoint_pts[j][2];
+    //             double dist2 = dx * dx + dy * dy + dz * dz;
+    //             const double dist = std::sqrt(dist2);
+    //             if(dist > eps) {
+    //                 std::cerr << "[endpoint_dedup] warning: forced endpoint merge over eps"
+    //                           << " | dist=" << dist
+    //                           << " | eps=" << eps
+    //                           << " | A=(lm" << endpoint_refs[i].lm_idx
+    //                           << ",pt" << endpoint_refs[i].pt_idx << ")"
+    //                           << " | B=(lm" << endpoint_refs[j].lm_idx
+    //                           << ",pt" << endpoint_refs[j].pt_idx << ")"
+    //                           << std::endl;
+    //             }
+    //             if (!uf.same(i, j)) {
+    //                 uf.unite(i, j);
+    //                 ++result.num_merges;
+    //                 result.merge_log.push_back(
+    //                     {endpoint_refs[i].lm_idx, endpoint_refs[i].pt_idx,
+    //                      endpoint_refs[j].lm_idx, endpoint_refs[j].pt_idx,
+    //                      endpoint_pts[i], endpoint_pts[j], dist});
+    //             }
+    //         }
+    //     }
+    // }
 
     // ---- 步骤 4：分量中点 ----
     struct RootAccum {
