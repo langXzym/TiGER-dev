@@ -54,37 +54,26 @@ inline void save_output_mesh(const TiGER::SurfaceMesh& mesh,
 
 class SurfaceMeshApiException : public std::runtime_error {
 public:
-    SurfaceMeshApiException(const std::string& reason, const std::string& log_buf)
-        : std::runtime_error(build_message(reason, log_buf)), log_buf_(log_buf)
+    SurfaceMeshApiException(const std::string& reason)
+        : std::runtime_error(build_message(reason))
     {
     }
-
-    const std::string& log_buffer() const noexcept { return log_buf_; }
 
 private:
-    static std::string build_message(const std::string& reason, const std::string& log_buf)
+    static std::string build_message(const std::string& reason)
     {
-        std::ostringstream oss;
-        oss << "[API] " << reason;
-        if (!log_buf.empty()) {
-            oss << "\n\n[API LOG BEGIN]\n" << log_buf << "[API LOG END]";
-        }
-        return oss.str();
+        return "[API] " + reason;
     }
-
-    std::string log_buf_;
 };
 
 class SurfaceMeshApiRunner {
 public:
     explicit SurfaceMeshApiRunner(const std::string& output_dir_ = "../output",
-                                 std::string*       out_log_    = nullptr)
-        : output_dir(output_dir_), out_log(out_log_)
+                                 std::shared_ptr<std::ostream>      log_buf_ = nullptr)
+        : output_dir(output_dir_), log_buf(log_buf_ ? *log_buf_ : std::cerr)
     {
         _mkdir(output_dir_.c_str());
     }
-
-    std::string log_buffer() const { return log_buf.str(); }
 
     bool generate(
         TiGER::Geometry&                                geometry,
@@ -92,14 +81,13 @@ public:
         const surface_mesh_utils::SurfaceMeshAPIParams& params,
         TiGER::SurfaceMesh&                             output_mesh)
     {
-        reset_log();
 
         if (geometry.surfaces_.empty()) {
             log_buf << "[API] Error: no surfaces found in initialized geometry.\n";
             fail("no surfaces found in initialized geometry");
         }
 
-        log_buf << "[API] Model loaded: "
+        log_buf  << "[API] Model loaded: "
                  << geometry.curves_.size() << " curves, "
                  << geometry.surfaces_.size() << " surfaces.\n";
 
@@ -143,7 +131,7 @@ public:
             }
 
             endpoint_dedup::DedupeResult global_dedup =
-                endpoint_dedup::dedupe_endpoints(segments, geometry, &log_buf);
+                endpoint_dedup::dedupe_endpoints(segments, geometry, attempt, &log_buf);
             log_buf << "[API] Global endpoint normalize: merges="
 
                     << global_dedup.num_merges
@@ -152,7 +140,7 @@ public:
                     << "  check_ok=" << (global_dedup.check_ok ? "true" : "false") << "\n";
 
             bool preprocess_ok = true;
-            preprocess_ok |= global_dedup.check_ok;
+            preprocess_ok &= global_dedup.check_ok;
             if (!preprocess_ok) {
                 if (attempt < max_retries) {
                     log_buf << "[API] Preprocess failed in attempt " << attempt
@@ -245,9 +233,6 @@ public:
                 TiGER::writeMesh(output_dir + "/output_surface_mesh.vtk", merged);
                 log_buf << "[API] Saved merged surface mesh to " << output_dir << "/output_surface_mesh.vtk\n";
                 output_mesh = merged;
-                if(out_log != nullptr){
-                    *out_log = log_buf.str();
-                }
                 return true;
             }
 
@@ -279,21 +264,11 @@ public:
 
 public:
     std::string output_dir;
-    std::ostringstream log_buf;
-    std::string* out_log = nullptr;
+    std::ostream& log_buf;
 
     [[noreturn]] void fail(const std::string& reason)
     {
-        if(out_log != nullptr){
-            *out_log = log_buf.str();
-        }
-        throw SurfaceMeshApiException(reason, log_buf.str());
-    }
-
-    void reset_log()
-    {
-        log_buf.str("");
-        log_buf.clear();
+        throw SurfaceMeshApiException(reason);
     }
 
     bool save_face_geometry(
@@ -468,7 +443,7 @@ inline bool generate_surface_mesh_api(
     const surface_mesh_utils::SurfaceMeshAPIParams& params,
     TiGER::SurfaceMesh&                             output_mesh,
     const std::string&                              output_dir = "../output",
-    std::string*                                    out_log = nullptr)
+    std::shared_ptr<std::ostream>                   out_log = nullptr)
 {
     SurfaceMeshApiRunner runner(output_dir, out_log);
     return runner.generate(geometry, size_fn_in, params, output_mesh);
@@ -480,7 +455,7 @@ inline bool generate_surface_mesh_api(
     const surface_mesh_utils::SurfaceMeshAPIParams& params,
     TiGER::SurfaceMesh&                             output_mesh,
     const std::string&                              output_dir = "../output",
-    std::string*                                    out_log = nullptr)
+    std::shared_ptr<std::ostream>                   out_log = nullptr)
 {
     SurfaceMeshApiRunner runner(output_dir, out_log);
     return runner.generate(model_path, size_fn_in, params, output_mesh);

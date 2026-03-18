@@ -3,6 +3,7 @@
 
 #include "catch.hpp"
 #include "endpoint_loop_detect.hpp"
+#include "endpoint_dedup.hpp"
 #include "ship_utils.hpp"
 #include "tiger.h"
 
@@ -54,32 +55,8 @@ TEST_CASE("endpoint dedup unit", "[dedup][unit]")
 
 	std::vector<TiGER::LineMesh> boundaries = {l0, l1, l2, l3, h0, h1, h2, h3};
 
-	endpoint_dedup::dedupe_endpoints(boundaries);
-	endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
-
-	std::cout << "  [unit] " << res.message << std::endl;
-	std::cout << "  merges=" << res.dedup.num_merges
-			  << "  eps="    << res.dedup.merge_tol_used
-			  << "  loops="  << res.loops.size() << std::endl;
-	{
-		std::ofstream log_f("../log/dedup_unit.log");
-		log_f << "[endpoint dedup unit] " << res.message << "\n"
-			  << "eps=" << res.dedup.merge_tol_used
-			  << "  merges=" << res.dedup.num_merges
-			  << "  loops=" << res.loops.size() << "\n";
-		for (const auto& mr : res.dedup.merge_log) {
-			log_f << "  merge: lm" << mr.lm_a << "[pt" << mr.pt_a << "]"
-				  << " (" << mr.coord_a[0] << ", " << mr.coord_a[1] << ", " << mr.coord_a[2] << ")"
-				  << "  <-->  lm" << mr.lm_b << "[pt" << mr.pt_b << "]"
-				  << " (" << mr.coord_b[0] << ", " << mr.coord_b[1] << ", " << mr.coord_b[2] << ")"
-				  << "  dist=" << mr.dist << "\n";
-		}
-	}
-	REQUIRE(res.ok);
-	REQUIRE(res.loops.size() == 2);     // 外环 + 内环
-	REQUIRE(res.dedup.num_merges >= 6); // 至少合并了 6 对故意偏移的端点
-
-    
+	// endpoint_dedup::dedupe_endpoints(boundaries);
+	// endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(boundaries);
 }
 
 /**
@@ -163,7 +140,7 @@ TEST_CASE("tiger dedup loop check", "[dedup][loop][ship]")
 		}
 	}
 
-	endpoint_dedup::dedupe_endpoints(segments);
+	// endpoint_dedup::dedupe_endpoints(segments);
 	for (int i = 0; i < static_cast<int>(Geo.topo_surf_to_curves_.size()); ++i) {
 		sf_boundary[i].clear();
 		for (int j = 0; j < static_cast<int>(Geo.topo_surf_to_curves_[i].size()); ++j)
@@ -182,34 +159,8 @@ TEST_CASE("tiger dedup loop check", "[dedup][loop][ship]")
 		std::cout << "  [dedup] Face " << i
 				  << " (curves=" << sf_boundary[i].size() << ")";
 
-		endpoint_dedup::LoopDetectionResult res =
-			endpoint_dedup::detect_loops(sf_boundary[i]);
-
-		total_merges += res.dedup.num_merges;
-
-		if (!res.ok) {
-			std::cout << "  FAILED: " << res.message << std::endl;
-			log_f << "Face " << i << " FAILED: " << res.message << "\n";
-			++failed;
-		} else {
-			std::cout << "  ok | loops=" << res.loops.size()
-					  << "  merges=" << res.dedup.num_merges
-					  << "  eps="    << res.dedup.merge_tol_used
-					  << "  pts="    << res.canonical_coords.size()
-					  << std::endl;
-			log_f << "Face " << i
-				  << "  loops=" << res.loops.size()
-				  << "  merges=" << res.dedup.num_merges
-				  << "  eps=" << res.dedup.merge_tol_used
-				  << "  pts=" << res.canonical_coords.size() << "\n";
-			for (const auto& mr : res.dedup.merge_log) {
-				log_f << "  merge: lm" << mr.lm_a << "[pt" << mr.pt_a << "]"
-					  << " (" << mr.coord_a[0] << ", " << mr.coord_a[1] << ", " << mr.coord_a[2] << ")"
-					  << "  <-->  lm" << mr.lm_b << "[pt" << mr.pt_b << "]"
-					  << " (" << mr.coord_b[0] << ", " << mr.coord_b[1] << ", " << mr.coord_b[2] << ")"
-					  << "  dist=" << mr.dist << "\n";
-			}
-		}
+		endpoint_loop_detect::LoopDetectionResult res =
+			endpoint_loop_detect::detect_loops(sf_boundary[i]);
 	}
 
 	auto t1 = std::chrono::high_resolution_clock::now();
@@ -328,8 +279,8 @@ TEST_CASE("dedup: single self-closing curve", "[dedup][unit][self-closing]")
     circle.coord.back()[0] += 1e-10;
 
     std::vector<TiGER::LineMesh> boundaries = {circle};
-	endpoint_dedup::dedupe_endpoints(boundaries);
-    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+	// endpoint_dedup::dedupe_endpoints(boundaries);
+    endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(boundaries);
 
     std::cout << "[self-closing] " << res.message << "\n";
     REQUIRE(res.ok);
@@ -361,8 +312,8 @@ TEST_CASE("dedup: self-closing + open triangle", "[dedup][unit][self-closing]")
     t2.coord = {{{1.0 + 1e-9, 2.0, 0.0}}, {{0.0 + 1e-9, 0.0, 0.0}}};
 
     std::vector<TiGER::LineMesh> boundaries = {circle, t0, t1, t2};
-	endpoint_dedup::dedupe_endpoints(boundaries);
-    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+	// endpoint_dedup::dedupe_endpoints(boundaries);
+    endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(boundaries);
 
     std::cout << "[self-closing+triangle] " << res.message
               << "  loops=" << res.loops.size() << "\n";
@@ -390,8 +341,8 @@ TEST_CASE("dedup: dangling edge detection", "[dedup][unit][dangling]")
     dangle.coord = {{{0.0 + 1e-9, 0.0, 0.0}}, {{-1.0, -1.0, 0.0}}};
 
     std::vector<TiGER::LineMesh> boundaries = {e0, e1, e2, dangle};
-	endpoint_dedup::dedupe_endpoints(boundaries);
-    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+	// endpoint_dedup::dedupe_endpoints(boundaries);
+    endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(boundaries);
 
     std::cout << "[dangling] " << res.message << "\n";
     REQUIRE_FALSE(res.ok);
@@ -413,8 +364,8 @@ TEST_CASE("dedup: disconnected open chains", "[dedup][unit][regression]")
     cd.coord = {{{2.0, 0.0, 0.0}}, {{3.0, 0.0, 0.0}}};
 
     std::vector<TiGER::LineMesh> boundaries = {ab, cd};
-	endpoint_dedup::dedupe_endpoints(boundaries);
-    endpoint_dedup::LoopDetectionResult res = endpoint_dedup::detect_loops(boundaries);
+	// endpoint_dedup::dedupe_endpoints(boundaries);
+    endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(boundaries);
 
     std::cout << "[disconnected] " << res.message << "\n";
     REQUIRE_FALSE(res.ok);

@@ -83,8 +83,12 @@ public:
             int gcurveId = it->second.curveId;
             int index = it->second.index;
             global_idLineMeshes()[gcurveId].id_coord[index].coord = coord;
-            int lcurveId = curve_gtol[gcurveId];
-            idLineMeshes[lcurveId].id_coord[index].coord = coord;
+            auto gtol_it = curve_gtol.find(gcurveId);
+            if(gtol_it != curve_gtol.end()){
+                int lcurveId = gtol_it->second;
+                // lcurveId = curve_gtol[gcurveId];
+                idLineMeshes[lcurveId].id_coord[index].coord = coord;
+            }
             id_to_coord()[global_id] = coord;
         }
     }
@@ -160,7 +164,7 @@ struct UnionFind {
         return x;
     }
 
-    void unite(int a, int b, std::shared_ptr<topoMap> topo = nullptr)
+    void unite(int a, int b, topoMap* topo = nullptr)
     {
         int x = a,y = b;
         a = find(a);
@@ -261,6 +265,128 @@ inline double get_eps_by_max(std::vector<TiGER::LineMesh>& boundaries) {
     return d_max_seg * 0.5;
 };
 
+inline void dump_loop_fail_diag(
+    std::ostream&                              log_buf,
+    int                                        attempt,
+    int                                        face_idx,
+    const std::vector<TiGER::LineMesh>&        boundary,
+    const endpoint_loop_detect::LoopDetectionResult& res)
+{
+    const auto& coords = res.canonical_coords;
+
+    auto dump_id_sequence = [&](const std::vector<int>& ids, const char* indent) {
+        log_buf << indent << "canonical_ids=[";
+        for (int i = 0; i < static_cast<int>(ids.size()); ++i) {
+            if (i > 0)
+                log_buf << " -> ";
+            log_buf << ids[i];
+        }
+        log_buf << "]\n";
+    };
+
+    log_buf << "\n============================================================\n";
+    log_buf << "Surface Mesh Preprocess Diagnostic Log\n";
+    log_buf << "============================================================\n";
+    log_buf << "Attempt: " << attempt << "\n";
+    log_buf << "Face Index: " << face_idx << "\n";
+    log_buf << "Failure Reason: " << res.message << "\n";
+    log_buf << "Canonical Node Count: " << coords.size() << "\n";
+
+    log_buf << "\n1. Canonical Node Map (count=" << coords.size() << ")\n";
+    // for (int node_id = 0; node_id < static_cast<int>(coords.size()); ++node_id) {
+    //     const auto& p = coords[node_id];
+    //     log_buf << "  node[" << node_id << "] = ("
+    //              << p[0] << "," << p[1] << "," << p[2] << ")\n";
+    // }
+
+    log_buf << "\n2. Raw Boundaries (count=" << boundary.size() << ")\n";
+    for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
+        const auto& ids = res.canonical_id_map[k];
+        log_buf << "  boundary[" << k << "] points=" << ids.size() << "\n";
+        dump_id_sequence(ids, "    ");
+    }
+
+    log_buf << "\n3. Detected Loops (count=" << res.loops.size() << ")\n";
+    for (int li = 0; li < static_cast<int>(res.loops.size()); ++li) {
+        const auto& loop = res.loops[li];
+        log_buf << "  loop[" << li << "] points=" << loop.size() << "\n";
+        dump_id_sequence(loop, "    ");
+    }
+
+    log_buf << "\n4. Dangling Chains (count=" << res.dangling_chains.size() << ")\n";
+    for (int ci = 0; ci < static_cast<int>(res.dangling_chains.size()); ++ci) {
+        const auto& chain = res.dangling_chains[ci];
+        log_buf << "  chain[" << ci << "] points=" << chain.size() << "\n";
+        dump_id_sequence(chain, "    ");
+    }
+
+    log_buf << "\n5. Duplicate Topology Edges Dropped During Graph Build (count="
+                << res.duplicate_topo_edges.size() << ")\n";
+    for (int di = 0; di < static_cast<int>(res.duplicate_topo_edges.size()); ++di) {
+        const auto& dup = res.duplicate_topo_edges[di];
+        log_buf << "  duplicate[" << di << "] boundary=" << dup.boundary_idx
+                    << ", canonical=(" << dup.canonical_a << "," << dup.canonical_b << ")\n";
+    }
+
+    if (!res.dangling_chains.empty() && !coords.empty()) {
+        struct FreeEnd { int node; int chain; };
+        std::vector<FreeEnd> free_ends;
+        for (int ci = 0; ci < static_cast<int>(res.dangling_chains.size()); ++ci) {
+            const auto& ch = res.dangling_chains[ci];
+            free_ends.push_back({ch.front(), ci});
+            if (static_cast<int>(ch.size()) > 1)
+                free_ends.push_back({ch.back(), ci});
+        }
+
+        log_buf << "\n6. Free-End Gap Analysis\n";
+        for (const auto& fe : free_ends) {
+            const auto& pa = coords[fe.node];
+            double      min_dist = std::numeric_limits<double>::max();
+            int         nearest  = -1;
+
+            const auto& same_chain = res.dangling_chains[fe.chain];
+            for (const auto& fe2 : free_ends) {
+                int j = fe2.node;
+                if (j == fe.node)
+                    continue;
+                const auto& pb = coords[j];
+                const double dx = pb[0] - pa[0];
+                const double dy = pb[1] - pa[1];
+                const double dz = pb[2] - pa[2];
+                const double d  = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if (d < min_dist) {
+                    min_dist = d;
+                    nearest  = j;
+                }
+            }
+            if (nearest < 0)
+                continue;
+
+            int pair_chain = -1;
+            for (const auto& other : free_ends) {
+                if (other.node == nearest) {
+                    pair_chain = other.chain;
+                    break;
+                }
+            }
+
+            log_buf << "  chain[" << fe.chain << "] free_end_node=" << fe.node
+                        << ", nearest_node=" << nearest
+                        << ", gap=" << min_dist;
+            if (pair_chain >= 0)
+                log_buf << ", likely paired with chain[" << pair_chain << "] free end";
+            log_buf << "\n";
+        }
+    } else {
+        log_buf << "\n6. Free-End Gap Analysis\n";
+        log_buf << "  No dangling chains or canonical nodes. Analysis skipped.\n";
+    }
+
+    log_buf << "[API] Face " << face_idx
+                << " loop detection failed at attempt " << attempt << ": "
+                << res.message << "\n";
+}
+
 // ================================================================
 // 3. 核心去重函数
 // ================================================================
@@ -277,7 +403,7 @@ inline double get_eps_by_max(std::vector<TiGER::LineMesh>& boundaries) {
  * @param[in,out] boundaries  边界 LineMesh 列表（仅首尾端点将被就地修改为规范坐标）
  * @return DedupeResult       合并元信息
  */
-inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry,std::ostream* log_stream = nullptr)
+inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry, int attempt,std::ostream* log_stream = nullptr)
 {
     std::vector<std::vector<int>>& topo_surf_to_curves_ = geometry.topo_surf_to_curves_;
     topoMap::init_global_map(boundaries);
@@ -303,7 +429,7 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,Ti
     if (total_endpoints == 0)
         return result;
     // ---- 步骤 2：计算自适应阈值 eps ----
-    const double eps      = get_eps_by_avg(boundaries);
+    const double eps      = get_eps_by_min(boundaries);
     result.merge_tol_used = eps;
 
     std::ostream& log_buf = log_stream ? *log_stream : std::cout;
@@ -342,11 +468,12 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,Ti
                 const double dz = pi[2] - pj[2];
                 const double dist2 = dx * dx + dy * dy + dz * dz;
                 if(dist2 < eps * eps) {
-                    if (!uf.same(i, j)) {
-                        uf.unite(i, j, std::make_shared<topoMap>(topo));
+                    if (!uf.same(endpoints[i].id, endpoints[j].id)) {
+                        uf.unite(endpoints[i].id, endpoints[j].id, &topo);
                         ++result.num_merges;
                     }
                     merged[i] = true;
+                    merged[j] = true;
                 }else if (dist2 < best_dist2_any) {
                     best_dist2_any = dist2;
                     best_j = j;
@@ -367,12 +494,14 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,Ti
                         << " | A=(lm" << ci_i.curveId
                         << ",pt" << ci_i.index << ")"
                         << " | B=(lm" << ci_j.curveId
-                        << ",pt" << ci_j.index << ")";
-                if (!uf.same(i, best_j)) {
-                    uf.unite(i, best_j, std::make_shared<topoMap>(topo));
+                        << ",pt" << ci_j.index << ")"
+                        << std::endl;
+                if (!uf.same(endpoints[i].id, endpoints[best_j].id)) {
+                    uf.unite(endpoints[i].id, endpoints[best_j].id, &topo);
                     ++result.num_merges;
                 }
                 merged[i] = true;
+                merged[best_j] = true;
             }
         }
 
@@ -403,6 +532,7 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,Ti
             log_buf << "[Dedup checker First] Face " << surface_idx
                         << " loop detection FAILED: " << res.message
                         << " -- preprocessing failed.\n";
+            dump_loop_fail_diag(log_buf, attempt, surface_idx, surface_boundaries[surface_idx], res);
             result.check_ok = false;
             return result;
         }
