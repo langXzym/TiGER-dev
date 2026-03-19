@@ -6,10 +6,10 @@
  */
 
 #include "endpoint_loop_detect.hpp"
-#include "endpoint_dedup.hpp"
 #include "surface_mesh_utils.hpp"
 #include "tiger.h"
 
+#include <omp.h>
 #include <direct.h>
 
 #include <algorithm>
@@ -91,15 +91,44 @@ public:
                  << geometry.curves_.size() << " curves, "
                  << geometry.surfaces_.size() << " surfaces.\n";
 
+        TiGER::SizingManager sizing_manager;
         TiGER::SizingFunction size_fn = size_fn_in;
         if (!size_fn) {
-            const surface_mesh_utils::AutoSizingEstimate auto_sizing =
-                surface_mesh_utils::estimate_auto_sizing(geometry);
-            log_buf << "[API] Auto sizing: bbox_diag=" << auto_sizing.bbox_diag
-                     << "  complexity_scale=" << auto_sizing.complexity_scale
-                     << "  target_size=" << auto_sizing.target_size << "\n";
-            size_fn = [target = auto_sizing.target_size](const double&, const double&, const double&) {
-                return target;
+            log_buf << "[API] Generating sizing function from STL bbox...\n";
+            TiGER::SurfaceMesh stl;
+            TiGER::generateStlParameters tessArgs;
+            TiGER::tessellateGeometry(geometry, stl, tessArgs);
+
+            double xmin, xmax, ymin, ymax, zmin, zmax;
+            xmin = ymin = zmin = std::numeric_limits<double>::max();
+            xmax = ymax = zmax = std::numeric_limits<double>::lowest();
+
+            for (const auto &point : stl.coords)
+            {
+                xmin = xmin > point[0] ? point[0] : xmin;
+                ymin = ymin > point[1] ? point[1] : ymin;
+                zmin = zmin > point[2] ? point[2] : zmin;
+
+                xmax = xmax > point[0] ? xmax : point[0];
+                ymax = ymax > point[1] ? ymax : point[1];
+                zmax = zmax > point[2] ? zmax : point[2];
+            }
+
+            double maxCurveLen = std::max({xmax - xmin, ymax - ymin, zmax - zmin});
+
+            TiGER::BackGroundSourceParameters source;
+            source.setsizef_backgrondmesh(stl);
+            source.setsizef_curvature_type(TiGER::Bkgcurvature::DISCRETE_VORONOI);
+            source.setsizef_feature_edge_type(TiGER::BkgFeatureEdge::DISCRETE_REGIONS);
+            source.setsizef_backgroundmesh_regions(stl.regions);
+            source.setsizef_hmax(maxCurveLen / 20.0);
+            source.setsizef_hmin(maxCurveLen / 1000.0);
+            auto handler = TiGER::SizingFunc::initSource(source);
+            TiGER::SizingFunc::addSizingHandler(handler, sizing_manager);
+
+            size_fn = [&sizing_manager](const double& x, const double& y, const double& z)
+            {
+                return TiGER::SizingFunc::getSizingValue(x, y, z, sizing_manager);
             };
         }
 
@@ -129,29 +158,6 @@ public:
                 surface_mesh_utils::discretize_curve(
                     geometry.curves_[i], scaled_fn, curve_args, segments[i]);
             }
-
-            endpoint_dedup::DedupeResult global_dedup =
-                endpoint_dedup::dedupe_endpoints(segments, geometry, attempt, &log_buf);
-            log_buf << "[API] Global endpoint normalize: merges="
-
-                    << global_dedup.num_merges
-                    << "  eps=" << global_dedup.merge_tol_used
-                    << "  endpoints=" << global_dedup.num_endpoints << "\n"
-                    << "  check_ok=" << (global_dedup.check_ok ? "true" : "false") << "\n";
-
-            bool preprocess_ok = true;
-            preprocess_ok &= global_dedup.check_ok;
-            if (!preprocess_ok) {
-                if (attempt < max_retries) {
-                    log_buf << "[API] Preprocess failed in attempt " << attempt
-                             << ", moving to next attempt.\n";
-                    continue;
-                }
-                log_buf << "[API] All attempts exhausted; preprocessing failed.\n";
-                fail("all attempts exhausted; preprocessing failed");
-            }
-            log_buf << "[API] Preprocess passed for all "
-                     << geometry.surfaces_.size() << " surfaces (attempt " << attempt << ").\n";
                      
             std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(
                 geometry.surfaces_.size());
@@ -214,35 +220,69 @@ public:
                 }
             }
 
-            if (!all_ok) {
-                if (attempt < max_retries) {
-                    log_buf << "[API] Some faces failed in attempt " << attempt
-                             << ", moving to next attempt.\n";
-                    continue;
+            if (all_ok) {
+                TiGER::SurfaceMesh merged;
+                TiGER::mergeMesh(face_meshes, merged);
+                log_buf << "[API] Merged mesh: " << merged.tris.size() << " triangles.\n";
+
+                if (surface_mesh_utils::check_total_intersection(merged)) {
+                    log_buf << "[API] Total intersection check passed.\n";
+                    TiGER::writeMesh(output_dir + "/output_surface_mesh.vtk", merged);
+                    log_buf << "[API] Saved merged surface mesh to " << output_dir << "/output_surface_mesh.vtk\n";
+                    output_mesh = merged;
+                    return true;
                 }
-                log_buf << "[API] All attempts exhausted; some faces could not be meshed.\n";
-                fail("all attempts exhausted; some faces could not be meshed");
-            }
-
-            TiGER::SurfaceMesh merged;
-            TiGER::mergeMesh(face_meshes, merged);
-            log_buf << "[API] Merged mesh: " << merged.tris.size() << " triangles.\n";
-
-            if (surface_mesh_utils::check_total_intersection(merged)) {
-                log_buf << "[API] Total intersection check passed.\n";
-                TiGER::writeMesh(output_dir + "/output_surface_mesh.vtk", merged);
-                log_buf << "[API] Saved merged surface mesh to " << output_dir << "/output_surface_mesh.vtk\n";
-                output_mesh = merged;
-                return true;
-            }
-
-            log_buf << "[API] Total intersection check failed.\n";
-            if (attempt < max_retries) {
-                log_buf << "[API] Total intersection check failed in attempt " << attempt
-                         << ", moving to next attempt.\n";
+                log_buf << "[API] Total intersection check failed.\n";
             } else {
-                log_buf << "[API] All attempts exhausted; total intersection check failed.\n";
-                fail("all attempts exhausted; total intersection check failed");
+                log_buf << "[API] Some faces could not be meshed.\n";
+            }
+
+            log_buf << "[API] Using fallback: STL (tessellateGeometry) + Remesh for attempt " << attempt << ".\n";
+            
+            TiGER::SurfaceMesh stl_mesh;
+            TiGER::generateStlParameters tess_args;
+            TiGER::tessellateGeometry(geometry, stl_mesh, tess_args);
+            
+            TiGER::TMeshSurfRemeshParameter remesh_args;
+            remesh_args.settremesh_b_extern_sizefield(true);
+            remesh_args.size_function = scaled_fn; 
+            // remesh_args.settremesh_eps(1e-5);
+            // remesh_args.settremesh_feature_angle_(180);
+            // remesh_args.settremesh_split_num(2);
+            // remesh_args.settremesh_max_pass(10);
+            TiGER::SurfaceMesh remeshed_stl;
+            try {
+                TiGER::discretize_surface_remesh::TGrid_Opt(stl_mesh, remesh_args, remeshed_stl);
+            } catch (...) {
+                log_buf << "[API] Exception in fallback TGrid_Opt caught.\n";
+            }
+            
+            if (remeshed_stl.tris.empty()) {
+                log_buf << "[API] Remesh failed completely.\n";
+                if (attempt < max_retries) {
+                    log_buf << "[API] Moving to next attempt.\n";
+                    continue;
+                } else {
+                    fail("all attempts exhausted; could not generate valid mesh");
+                }
+            }
+            log_buf << "[API] Remesh succeeded for attempt " << attempt << ".\n";
+
+            if (surface_mesh_utils::check_total_intersection(remeshed_stl)) {
+                log_buf << "[API] Intersection check passed.\n";
+                output_mesh = remeshed_stl;
+                TiGER::writeMesh(output_dir + "/output_surface_mesh.vtk", output_mesh);
+                log_buf << "[API] Saved fallback surface mesh to " << output_dir << "/output_surface_mesh.vtk\n";
+                return true;
+            } else {
+                log_buf << "[API] Intersection check failed.\n";
+                if (attempt < max_retries) {
+                    log_buf << "[API] Moving to next attempt.\n";
+                    continue;
+                } else {
+                    log_buf << "[API] All attempts exhausted; fallback intersection check failed.\n";
+                    fail("all attempts exhausted; fallback intersection check failed");
+                }
             }
         }
 

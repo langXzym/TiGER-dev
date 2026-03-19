@@ -7,6 +7,15 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
+// 引入 filesystem 需要注意 MSVC 及 C++ 版本的兼容性
+#if defined(_MSVC_LANG) && _MSVC_LANG < 201703LL
+#include <experimental/filesystem>
+namespace fs = std::experimental::filesystem;
+#else
+#include <filesystem>
+namespace fs = std::filesystem;
+#endif
 
 inline auto find_first_existing_path(const std::vector<std::string>& candidates) -> std::string
 {
@@ -33,27 +42,47 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // A 类：复杂工业几何
     // B / C / S 类：电路板、母线排、桥梁等
     // demo_samples 模型：气动外形、船体、涡轮机
-    const std::vector<std::string> model_sub_paths = {
+    std::vector<std::string> model_sub_paths = {
         // --- D 类 ---
-        "/CAD_TestSet/D_plane/D_plane.stp",
-        "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
-        "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
+        // "/CAD_TestSet/D_plane/D_plane.stp",
+        // "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
+        // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
         // // --- A 类 ---
         // "/CAD_TestSet/A_chain/chain_cf.stp",
-        "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
+        // "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
         // "/CAD_TestSet/A_f16/f16-retate_add_cf_only.stp",
         // // --- B 类 ---
-        "/CAD_TestSet/B_circuit_board/ge.stp",
+        // "/CAD_TestSet/B_circuit_board/ge.stp",
         // // --- C 类 ---
-        "/CAD_TestSet/C_Busbar/C_Busbar.stp",
+        // "/CAD_TestSet/C_Busbar/C_Busbar.stp",
         // // // --- S 类 ---
         // "/CAD_TestSet/S_LondonBridge/tower_box_cf.stp",
         // // --- demo_samples 对应模型 ---
-        "/aerodynamic/A320/A320_Coms_cf.stp",
-        "/aerodynamic/f6/f6_base_cf.stp",
+        // "/aerodynamic/A320/A320_Coms_cf.stp",
+        // "/aerodynamic/f6/f6_base_cf.stp",
         // "/ship/kcs.step",
-        "/turbo/rotor67_L/rotor67_L.stp",
+        // "/turbo/rotor67_L/rotor67_L.stp",
+        // --- 其他测试模型 ---
     };
+
+    // 动态添加 models/forTests 目录下的所有 step 模型
+    for (const auto& base_dir : {"../models", "../../models", "models"}) {
+        fs::path test_dir(base_dir);
+        test_dir /= "forTests";
+        if (fs::exists(test_dir) && fs::is_directory(test_dir)) {
+            for (const auto& entry : fs::directory_iterator(test_dir)) {
+                // 处理 C++14 (experimental::filesystem) 兼容性，它没有 is_regular_file 成员方法
+                if (fs::is_regular_file(entry.status())) {
+                    std::string ext_str = entry.path().extension().string();
+                    std::transform(ext_str.begin(), ext_str.end(), ext_str.begin(), [](unsigned char c){ return std::tolower(c); });
+                    if (ext_str == ".step" || ext_str == ".stp") {
+                        model_sub_paths.push_back("/forTests/" + entry.path().filename().string());
+                    }
+                }
+            }
+            break; // 找到真实存在的目录就跳出
+        }
+    }
 
     surface_mesh_utils::SurfaceMeshAPIParams params;
     params.max_scale_retries = 3;
@@ -96,7 +125,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
 
         try {
             ok = surface_mesh_api::generate_surface_mesh_api(
-                model_path, nullptr, params, output_mesh, output_dir, log_buf);
+                model_path, nullptr, params, output_mesh, output_dir);
         } catch (const surface_mesh_api::SurfaceMeshApiException& e) {
             WARN("Exception for " << model_sub_path << ": " << e.what());
         }

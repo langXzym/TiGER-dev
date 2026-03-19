@@ -111,6 +111,24 @@ inline bool check_face_self_intersection(const TiGER::SurfaceMesh& mesh)
 }
 
 /**
+ * @brief 总面相交检测：检测合并后的总面网格是否存在面间相交
+ *
+ * @param mesh 合并后的总面网格
+ * @return true = 合法（无面间相交），false = 存在面间相交
+ *
+ * @note TODO: 调用 TiGER 面相交检测 API 实现具体逻辑
+ */
+inline bool check_total_intersection(const TiGER::SurfaceMesh& mesh)
+{
+    if (mesh.tris.empty()) return false;
+    // 直接调用 TiGER 面相交检测 API
+    TiGER::discrete_geometry_repair::IntersectionInfo int_info;
+    TiGER::discrete_geometry_repair::TGrid_IntersectionCheck(mesh, int_info);
+    // 若检测到相交三角形对，则认为存在面间相交
+    return int_info.int_pairs.empty();
+}
+
+/**
  * @brief 边界线自相交检测：将边界线段投影到曲面 UV 参数平面，用 2D 叉积检测是否存在自相交
  *
  * @param surface    几何曲面对象（用于 3D→UV 投影）
@@ -216,23 +234,6 @@ inline bool check_boundary_self_intersection(
     return true;
 }
 
-/**
- * @brief 总面相交检测：检测合并后的总面网格是否存在面间相交
- *
- * @param mesh 合并后的总面网格
- * @return true = 合法（无面间相交），false = 存在面间相交
- *
- * @note TODO: 调用 TiGER 面相交检测 API 实现具体逻辑
- */
-inline bool check_total_intersection(const TiGER::SurfaceMesh& mesh)
-{
-    if (mesh.tris.empty()) return false;
-    // 直接调用 TiGER 面相交检测 API
-    TiGER::discrete_geometry_repair::IntersectionInfo int_info;
-    TiGER::discrete_geometry_repair::TGrid_IntersectionCheck(mesh, int_info);
-    // 若检测到相交三角形对，则认为存在面间相交
-    return int_info.int_pairs.empty();
-}
 
 // ============================================================
 // 四种面网格生成算法接口（含调用框架，具体参数调优待完善）
@@ -288,16 +289,6 @@ inline bool try_dt_remesh(
         TiGER::discretize_surface::PSurf_TGrid_STL(
             surface, boundaries, dts_args, size_fn, dt_mesh);
         if (dt_mesh.tris.empty()) return false;
-
-        // Step 2: TGrid_Opt 重网格化（参考 ship_utils::reMesh 的参数配置）
-        TiGER::TMeshSurfRemeshParameter remesh_args;
-        remesh_args.settremesh_b_extern_sizefield(true); // 启用外部尺寸场
-        remesh_args.size_function = size_fn;             // 传入尺寸场
-        // remesh_args.settremesh_eps(1e-5);
-        // remesh_args.settremesh_feature_angle_(180);
-        // remesh_args.settremesh_split_num(2);
-        // remesh_args.settremesh_max_pass(10);
-        TiGER::discretize_surface_remesh::TGrid_Opt(dt_mesh, remesh_args, out);
     } catch (...) {
         out = TiGER::SurfaceMesh{};
         return false;
