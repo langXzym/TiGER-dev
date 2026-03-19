@@ -23,11 +23,19 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <limits>
 #include <memory>
 #include <unordered_map>
 #include <vector>
+
+// ================================================================
+// 选择合并策略宏 (1 启用方案 A; 0 启用方案 B)
+// ================================================================
+#ifndef USE_DEDUP_PLAN_A
+#define USE_DEDUP_PLAN_A 1
+#endif
 
 namespace endpoint_dedup {
 
@@ -403,7 +411,7 @@ inline void dump_loop_fail_diag(
  * @param[in,out] boundaries  边界 LineMesh 列表（仅首尾端点将被就地修改为规范坐标）
  * @return DedupeResult       合并元信息
  */
-inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry, int attempt,std::ostream* log_stream = nullptr)
+inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry, int attempt,std::ostream* log_stream = nullptr)
 {
     std::vector<std::vector<int>>& topo_surf_to_curves_ = geometry.topo_surf_to_curves_;
     topoMap::init_global_map(boundaries);
@@ -698,6 +706,172 @@ inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries,Ti
     // }
 
     // return result;
+}
+
+// ================================================================
+// Plan A: 全局网格哈希去重方案
+// ================================================================
+
+struct UnionFindA {
+    std::vector<int> parent, rank_;
+    explicit UnionFindA(int n) : parent(n), rank_(n, 0) {
+        for (int i = 0; i < n; ++i) parent[i] = i;
+    }
+    int find(int x) {
+        while (parent[x] != x) {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        return x;
+    }
+    void unite(int a, int b) {
+        a = find(a);
+        b = find(b);
+        if (a == b) return;
+        if (rank_[a] < rank_[b]) std::swap(a, b);
+        parent[b] = a;
+        if (rank_[a] == rank_[b]) ++rank_[a];
+    }
+    bool same(int a, int b) { return find(a) == find(b); }
+};
+
+inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& boundaries, TiGER::Geometry& geometry, int attempt, std::ostream* log_stream = nullptr)
+{
+    DedupeResult result;
+    const int N = static_cast<int>(boundaries.size());
+    if (N == 0) return result;
+
+    std::vector<int> offset(N + 1, 0);
+    for (int i = 0; i < N; ++i) {
+        offset[i + 1] = offset[i] + static_cast<int>(boundaries[i].coord.size());
+    }
+    const int total_pts = offset[N];
+    result.num_endpoints = total_pts;
+    if (total_pts == 0) return result;
+
+    std::vector<std::array<double, 3>> flat_pts(total_pts);
+    std::vector<int> flat_to_lm(total_pts);
+    std::vector<int> flat_to_pt(total_pts);
+    for (int i = 0; i < N; ++i) {
+        for (int j = 0; j < static_cast<int>(boundaries[i].coord.size()); ++j) {
+            const int fi = offset[i] + j;
+            flat_pts[fi] = boundaries[i].coord[j];
+            flat_to_lm[fi] = i;
+            flat_to_pt[fi] = j;
+        }
+    }
+
+    const double eps = get_eps_by_min(boundaries);
+    result.merge_tol_used = eps;
+
+    struct GridKey {
+        std::int64_t ix, iy, iz;
+        bool operator==(const GridKey& o) const {
+            return ix == o.ix && iy == o.iy && iz == o.iz;
+        }
+    };
+    struct GridKeyHash {
+        std::size_t operator()(const GridKey& k) const {
+            std::size_t h = 0;
+            auto combine = [&](std::int64_t v) {
+                h ^= std::hash<std::int64_t>{}(v) + 0x9e3779b9ull + (h << 6) + (h >> 2);
+            };
+            combine(k.ix); combine(k.iy); combine(k.iz);
+            return h;
+        }
+    };
+    const double inv_eps = 1.0 / eps;
+    std::unordered_map<GridKey, std::vector<int>, GridKeyHash> grid;
+    grid.reserve(static_cast<std::size_t>(total_pts) * 2);
+    for (int i = 0; i < total_pts; ++i) {
+        const auto& p = flat_pts[i];
+        grid[{static_cast<std::int64_t>(std::floor(p[0] * inv_eps)),
+              static_cast<std::int64_t>(std::floor(p[1] * inv_eps)),
+              static_cast<std::int64_t>(std::floor(p[2] * inv_eps))}].push_back(i);
+    }
+
+    UnionFindA uf(total_pts);
+    for (int i = 0; i < total_pts; ++i) {
+        const auto& p = flat_pts[i];
+        const std::int64_t cx = static_cast<std::int64_t>(std::floor(p[0] * inv_eps));
+        const std::int64_t cy = static_cast<std::int64_t>(std::floor(p[1] * inv_eps));
+        const std::int64_t cz = static_cast<std::int64_t>(std::floor(p[2] * inv_eps));
+        for (std::int64_t ddx = -1; ddx <= 1; ++ddx)
+        for (std::int64_t ddy = -1; ddy <= 1; ++ddy)
+        for (std::int64_t ddz = -1; ddz <= 1; ++ddz) {
+            auto it = grid.find({cx + ddx, cy + ddy, cz + ddz});
+            if (it == grid.end()) continue;
+            for (int j : it->second) {
+                if (j <= i) continue;
+                const double dx = p[0] - flat_pts[j][0];
+                const double dy = p[1] - flat_pts[j][1];
+                const double dz = p[2] - flat_pts[j][2];
+                const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist < eps && !uf.same(i, j)) {
+                    uf.unite(i, j);
+                    ++result.num_merges;
+                    result.merge_log.push_back({flat_to_lm[i], flat_to_pt[i], flat_to_lm[j], flat_to_pt[j], flat_pts[i], flat_pts[j], dist});
+                }
+            }
+        }
+    }
+
+    std::unordered_map<int, int> root_to_cid;
+    std::vector<std::vector<int>> canonical_id_map(N);
+    std::vector<std::array<double, 3>> canonical_coords;
+    for (int i = 0; i < N; ++i) {
+        canonical_id_map[i].resize(static_cast<std::size_t>(boundaries[i].coord.size()));
+    }
+    for (int fi = 0; fi < total_pts; ++fi) {
+        const int root = uf.find(fi);
+        auto it = root_to_cid.find(root);
+        int cid;
+        if (it == root_to_cid.end()) {
+            cid = static_cast<int>(canonical_coords.size());
+            canonical_coords.push_back(flat_pts[fi]);
+            root_to_cid[root] = cid;
+        } else {
+            cid = it->second;
+        }
+        canonical_id_map[flat_to_lm[fi]][flat_to_pt[fi]] = cid;
+    }
+
+    for (int i = 0; i < N; ++i) {
+        for (int j = 0; j < static_cast<int>(boundaries[i].coord.size()); ++j) {
+            boundaries[i].coord[j] = canonical_coords[canonical_id_map[i][j]];
+        }
+    }
+
+    std::ostream& log_buf = log_stream ? *log_stream : std::cout;
+    std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(geometry.surfaces_.size());
+    for(int i = 0;i < static_cast<int>(geometry.topo_surf_to_curves_.size());i ++){
+        for(int curve_idx : geometry.topo_surf_to_curves_[i]){
+            surface_boundaries[i].push_back(boundaries[curve_idx]);
+        }
+
+        endpoint_loop_detect::LoopDetectionResult res = endpoint_loop_detect::detect_loops(surface_boundaries[i]);
+        if (!res.ok) {
+            log_buf << "[Dedup checker Plan A] Face " << i << " loop detection FAILED: " << res.message << " -- preprocessing failed.\n";
+            dump_loop_fail_diag(log_buf, attempt, i, surface_boundaries[i], res);
+            result.check_ok = false;
+            return result;
+        }
+        if (!surface_mesh_utils::check_boundary_self_intersection(geometry.surfaces_[i], surface_boundaries[i])) {
+            log_buf << "[Dedup checker Plan A] Face " << i << " boundary self-intersection check FAILED -- preprocessing failed.\n";
+            result.check_ok = false;
+            return result;
+        }
+    }
+
+    return result;
+}
+
+inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries, TiGER::Geometry& geometry, int attempt, std::ostream* log_stream = nullptr) {
+#if USE_DEDUP_PLAN_A
+    return dedupe_endpoints_plan_A(boundaries, geometry, attempt, log_stream);
+#else
+    return dedupe_endpoints_plan_B(boundaries, geometry, attempt, log_stream);
+#endif
 }
 
 } // namespace endpoint_dedup

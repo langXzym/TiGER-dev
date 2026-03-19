@@ -5,6 +5,7 @@
  * @brief Surface mesh API 测试驱动的公共辅助函数。
  */
 
+#include "endpoint_dedup.hpp"
 #include "endpoint_loop_detect.hpp"
 #include "surface_mesh_utils.hpp"
 #include "tiger.h"
@@ -158,19 +159,28 @@ public:
                 surface_mesh_utils::discretize_curve(
                     geometry.curves_[i], scaled_fn, curve_args, segments[i]);
             }
-                     
+            
+            auto dedup_res = endpoint_dedup::dedupe_endpoints(segments, geometry, attempt, &log_buf);
+            bool ok = dedup_res.check_ok;
+            if(!ok){
+                log_buf << "[API] Endpoint deduplication failed in attempt " << attempt << ".\n";
+            }
+
+
             std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(
                 geometry.surfaces_.size());
+
             for (int i = 0; i < static_cast<int>(geometry.topo_surf_to_curves_.size()); ++i) {
                 for (int curve_idx : geometry.topo_surf_to_curves_[i])
                     surface_boundaries[i].push_back(segments[curve_idx]);
             }
 
-            std::vector<TiGER::SurfaceMesh> face_meshes(geometry.surfaces_.size());
             bool all_ok = true;
+            std::vector<TiGER::SurfaceMesh> face_meshes(geometry.surfaces_.size());
+            
             for (int i = 0; i < static_cast<int>(geometry.surfaces_.size()); ++i) {
                 log_buf << "[API]  Face " << i
-                         << " (curves=" << surface_boundaries[i].size() << ") ...\n";
+                             << " (curves=" << surface_boundaries[i].size() << ") ...\n";
 
                 auto&       surface = geometry.surfaces_[i];
                 const auto& boundary = surface_boundaries[i];
