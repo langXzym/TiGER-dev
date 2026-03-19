@@ -8,6 +8,7 @@
 #include "endpoint_dedup.hpp"
 #include "endpoint_loop_detect.hpp"
 #include "surface_mesh_utils.hpp"
+#include "dsurf_tgrid_bet/tmeshsurf_repair.h"
 #include "tiger.h"
 
 #include <omp.h>
@@ -70,8 +71,8 @@ private:
 class SurfaceMeshApiRunner {
 public:
     explicit SurfaceMeshApiRunner(const std::string& output_dir_ = "../output",
-                                 std::shared_ptr<std::ostream>      log_buf_ = nullptr)
-        : output_dir(output_dir_), log_buf(log_buf_ ? *log_buf_ : std::cerr)
+                                 std::ostream*                      log_buf_ptr = nullptr)
+        : output_dir(output_dir_), log_buf(log_buf_ptr ? *log_buf_ptr : std::cerr)
     {
         _mkdir(output_dir_.c_str());
     }
@@ -163,7 +164,7 @@ public:
             auto dedup_res = endpoint_dedup::dedupe_endpoints(segments, geometry, attempt, &log_buf);
             bool ok = dedup_res.check_ok;
             if(!ok){
-                log_buf << "[API] Endpoint deduplication failed in attempt " << attempt << ".\n";
+                log_buf << "[API] ------ Endpoint deduplication failed in attempt ------ " << attempt << ".\n";
             }
 
 
@@ -204,22 +205,22 @@ public:
                     }
                 }
 
-                if (!face_ok) {
-                    TiGER::SurfaceMesh dt_out;
-                    if (surface_mesh_utils::try_dt_remesh(surface, boundary, scaled_fn, dt_out)) {
-                        if (surface_mesh_utils::check_face_self_intersection(dt_out)) {
-                            mesh = dt_out;
-                            face_ok = true;
-                            log_buf << "[API]   Face " << i
-                                     << " OK via DT+Remesh (tris=" << mesh.tris.size() << ").\n";
-                        } else {
-                            log_buf << "[API]   Face " << i
-                                     << " DT+Remesh: intersection check failed.\n";
-                        }
-                    } else {
-                        log_buf << "[API]   Face " << i << " DT+Remesh: meshing failed.\n";
-                    }
-                }
+                // if (!face_ok) {
+                //     TiGER::SurfaceMesh dt_out;
+                //     if (surface_mesh_utils::try_dt_remesh(surface, boundary, scaled_fn, dt_out)) {
+                //         if (surface_mesh_utils::check_face_self_intersection(dt_out)) {
+                //             mesh = dt_out;
+                //             face_ok = true;
+                //             log_buf << "[API]   Face " << i
+                //                      << " OK via DT+Remesh (tris=" << mesh.tris.size() << ").\n";
+                //         } else {
+                //             log_buf << "[API]   Face " << i
+                //                      << " DT+Remesh: intersection check failed.\n";
+                //         }
+                //     } else {
+                //         log_buf << "[API]   Face " << i << " DT+Remesh: meshing failed.\n";
+                //     }
+                // }
 
                 if (!face_ok) {
                     log_buf << "[API]   Face " << i << " ALL algorithms failed.\n";
@@ -247,40 +248,134 @@ public:
                 log_buf << "[API] Some faces could not be meshed.\n";
             }
 
-            log_buf << "[API] Using fallback: STL (tessellateGeometry) + Remesh for attempt " << attempt << ".\n";
+            // log_buf << "[API] Using fallback: STL (tessellateGeometry) + Remesh for attempt " << attempt << ".\n";
             
+            // TiGER::SurfaceMesh stl_mesh;
+            // TiGER::generateStlParameters tess_args;
+            // TiGER::tessellateGeometry(geometry, stl_mesh, tess_args);
+            
+            // log_buf << "[API] Calling TGrid_Repair to fix STL mesh...\n";
+            // TiGER::TMeshSurfParameter repair_args;
+            // repair_args.settmesh_round(false);
+            // TiGER::SurfaceMesh repaired_stl;
+            // try {
+            //     TiGER::discrete_geometry_repair::TGrid_Repair(stl_mesh, repair_args, repaired_stl);
+            //     if (!repaired_stl.tris.empty()) {
+            //         stl_mesh = repaired_stl;
+            //         log_buf << "[API] TGrid_Repair succeeded.\n";
+            //     }
+            // } catch (...) {
+            //     log_buf << "[API] Exception in TGrid_Repair caught. Proceeding with original STL mesh.\n";
+            // }
+            
+            // TiGER::TMeshSurfRemeshParameter remesh_args;
+            // remesh_args.settremesh_b_extern_sizefield(true);
+            // remesh_args.size_function = scaled_fn; 
+            // // remesh_args.settremesh_eps(1e-5);
+            // // remesh_args.settremesh_feature_angle_(180);
+            // // remesh_args.settremesh_split_num(2);
+            // // remesh_args.settremesh_max_pass(10);
+            // TiGER::SurfaceMesh remeshed_stl;
+            // try {
+            //     TiGER::discretize_surface_remesh::TGrid_Opt(stl_mesh, remesh_args, remeshed_stl);
+            // } catch (...) {
+            //     log_buf << "[API] Exception in fallback TGrid_Opt caught.\n";
+            // }
+            
+            // if (remeshed_stl.tris.empty()) {
+            //     log_buf << "[API] Remesh failed completely.\n";
+            //     if (attempt < max_retries) {
+            //         log_buf << "[API] Moving to next attempt.\n";
+            //         continue;
+            //     } else {
+            //         fail("all attempts exhausted; could not generate valid mesh");
+            //     }
+            // }
+            // log_buf << "[API] Remesh succeeded for attempt " << attempt << ".\n";
+
+            // if (surface_mesh_utils::check_total_intersection(remeshed_stl)) {
+            //     log_buf << "[API] Intersection check passed.\n";
+            //     output_mesh = remeshed_stl;
+            //     TiGER::writeMesh(output_dir + "/output_surface_mesh.vtk", output_mesh);
+            //     log_buf << "[API] Saved fallback surface mesh to " << output_dir << "/output_surface_mesh.vtk\n";
+            //     return true;
+            // } else {
+            //     log_buf << "[API] Intersection check failed.\n";
+            //     if (attempt < max_retries) {
+            //         log_buf << "[API] Moving to next attempt.\n";
+            //         continue;
+            //     } else {
+            //         log_buf << "[API] All attempts exhausted; fallback intersection check failed.\n";
+            //         fail("all attempts exhausted; fallback intersection check failed");
+            //     }
+            // }
+        }
+
+        current_scale = 1.0; // reset scale for diagnostics
+        log_buf << "[API] Failed to generate mesh after " << max_retries << " attempts.\n";
+        log_buf << "[API] Starting fallback: STL (tessellateGeometry) + Remesh with rescaling.\n";
+        for(int attempt = 0; attempt <= max_retries; ++attempt){
+            if (attempt > 0) {
+                current_scale *= params.scale_factor;
+            }
+
+            log_buf << "\n============================================================\n";
+            log_buf << "[API] Starting |STL + Remesh| attempt " << attempt
+                     << " / " << max_retries
+                     << " | scale=" << current_scale << "\n";
+            log_buf << "============================================================\n";
+
+            const double scale = current_scale;
+            TiGER::SizingFunction scaled_fn =
+                [&size_fn, scale](const double& x, const double& y, const double& z) {
+                    return size_fn(x, y, z) * scale;
+                };
             TiGER::SurfaceMesh stl_mesh;
             TiGER::generateStlParameters tess_args;
             TiGER::tessellateGeometry(geometry, stl_mesh, tess_args);
             
-            TiGER::TMeshSurfRemeshParameter remesh_args;
-            remesh_args.settremesh_b_extern_sizefield(true);
-            remesh_args.size_function = scaled_fn; 
-            // remesh_args.settremesh_eps(1e-5);
-            // remesh_args.settremesh_feature_angle_(180);
-            // remesh_args.settremesh_split_num(2);
-            // remesh_args.settremesh_max_pass(10);
-            TiGER::SurfaceMesh remeshed_stl;
+            log_buf << "[API] Calling TGrid_Repair to fix STL mesh...\n";
+            TiGER::TMeshSurfParameter repair_args;
+            repair_args.settmesh_round(false);
+            TiGER::SurfaceMesh repaired_stl;
             try {
-                TiGER::discretize_surface_remesh::TGrid_Opt(stl_mesh, remesh_args, remeshed_stl);
+                TiGER::discrete_geometry_repair::TGrid_Repair(stl_mesh, repair_args, repaired_stl);
+                if (!repaired_stl.tris.empty()) {
+                    stl_mesh = repaired_stl;
+                    log_buf << "[API] TGrid_Repair succeeded.\n";
+                }
             } catch (...) {
-                log_buf << "[API] Exception in fallback TGrid_Opt caught.\n";
+                log_buf << "[API] Exception in TGrid_Repair caught. Proceeding with original STL mesh.\n";
             }
             
-            if (remeshed_stl.tris.empty()) {
-                log_buf << "[API] Remesh failed completely.\n";
-                if (attempt < max_retries) {
-                    log_buf << "[API] Moving to next attempt.\n";
-                    continue;
-                } else {
-                    fail("all attempts exhausted; could not generate valid mesh");
-                }
-            }
-            log_buf << "[API] Remesh succeeded for attempt " << attempt << ".\n";
+            // TiGER::TMeshSurfRemeshParameter remesh_args;
+            // remesh_args.settremesh_b_extern_sizefield(true);
+            // remesh_args.size_function = scaled_fn; 
+            // // remesh_args.settremesh_eps(1e-5);
+            // // remesh_args.settremesh_feature_angle_(180);
+            // // remesh_args.settremesh_split_num(2);
+            // // remesh_args.settremesh_max_pass(10);
+            // TiGER::SurfaceMesh remeshed_stl;
+            // try {
+            //     TiGER::discretize_surface_remesh::TGrid_Opt(stl_mesh, remesh_args, remeshed_stl);
+            // } catch (...) {
+            //     log_buf << "[API] Exception in fallback TGrid_Opt caught.\n";
+            // }
+            
+            // if (remeshed_stl.tris.empty()) {
+            //     log_buf << "[API] Remesh failed completely.\n";
+            //     if (attempt < max_retries) {
+            //         log_buf << "[API] Moving to next attempt.\n";
+            //         continue;
+            //     } else {
+            //         fail("all attempts exhausted; could not generate valid mesh");
+            //     }
+            // }
+            // log_buf << "[API] Remesh succeeded for attempt " << attempt << ".\n";
 
-            if (surface_mesh_utils::check_total_intersection(remeshed_stl)) {
+            if (surface_mesh_utils::check_total_intersection(stl_mesh)) {
                 log_buf << "[API] Intersection check passed.\n";
-                output_mesh = remeshed_stl;
+                output_mesh = stl_mesh;
                 TiGER::writeMesh(output_dir + "/output_surface_mesh.vtk", output_mesh);
                 log_buf << "[API] Saved fallback surface mesh to " << output_dir << "/output_surface_mesh.vtk\n";
                 return true;
@@ -493,7 +588,7 @@ inline bool generate_surface_mesh_api(
     const surface_mesh_utils::SurfaceMeshAPIParams& params,
     TiGER::SurfaceMesh&                             output_mesh,
     const std::string&                              output_dir = "../output",
-    std::shared_ptr<std::ostream>                   out_log = nullptr)
+    std::ostream*                                   out_log = nullptr)
 {
     SurfaceMeshApiRunner runner(output_dir, out_log);
     return runner.generate(geometry, size_fn_in, params, output_mesh);
@@ -505,7 +600,7 @@ inline bool generate_surface_mesh_api(
     const surface_mesh_utils::SurfaceMeshAPIParams& params,
     TiGER::SurfaceMesh&                             output_mesh,
     const std::string&                              output_dir = "../output",
-    std::shared_ptr<std::ostream>                   out_log = nullptr)
+    std::ostream*                                   out_log = nullptr)
 {
     SurfaceMeshApiRunner runner(output_dir, out_log);
     return runner.generate(model_path, size_fn_in, params, output_mesh);

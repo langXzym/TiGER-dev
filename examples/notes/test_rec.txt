@@ -1,0 +1,11 @@
+00565585_91727d421eecdaede101a34c_step_011.step 
+00568043_1de250c6f04bce71cc633475_step_002(1).step
+
+这两个模型，不合并点+ 加密AFT可通过（retry3）。
+
+00562409_9689053c77353cb417c60825_step_000(1).step
+
+planA 合并点， STL + Remesh 通过。（retry < 3）
+
+00566866_58b3799b76efa10fe62cd92e_step_091.step
+planA 合并点， STL + Remesh 通过。（retry0）

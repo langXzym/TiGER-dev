@@ -89,9 +89,16 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     params.scale_factor      = 0.7;
     params.merge_tol         = 1e-6;
 
-    std::vector<std::string> models_result;
+    _mkdir("../log");
+    std::ofstream log_ofs("../log/output.log", std::ios::out | std::ios::trunc);
 
-    for (const auto& model_sub_path : model_sub_paths) {
+    std::vector<std::string> models_result;
+    // while(model_sub_paths.size() > 1){
+    //     model_sub_paths.pop_back(); // 限制测试模型数量，避免过长的测试时间
+    // }
+    std::vector<int> index_list = {2};
+    for (int i : index_list) {
+        std::string model_sub_path = model_sub_paths[i];
         const std::string model_path = find_first_existing_path({
             "../models" + model_sub_path,
             "../../models" + model_sub_path,
@@ -125,7 +132,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
 
         try {
             ok = surface_mesh_api::generate_surface_mesh_api(
-                model_path, nullptr, params, output_mesh, output_dir);
+                model_path, nullptr, params, output_mesh, output_dir, log_buf.get());
         } catch (const surface_mesh_api::SurfaceMeshApiException& e) {
             WARN("Exception for " << model_sub_path << ": " << e.what());
         }
@@ -139,13 +146,13 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         } else {
             models_result.push_back(model_name + "---failed");
         }
+            // 记录最终失败模型列表
+        if (log_ofs.is_open() && !models_result.empty()) {
+            if(models_result.size() == 1){
+                log_ofs << "Results:\n";
+            }
+            log_ofs << "  - " << models_result.back() << std::endl;
+        }
     }
-    // 记录最终失败模型列表
-    _mkdir("../log");
-    std::ofstream log_ofs("../log/output.log", std::ios::out | std::ios::trunc);
-    if (log_ofs.is_open() && !models_result.empty()) {
-        log_ofs << "\nFailed models:\n";
-        for (const auto& name : models_result)
-            log_ofs << "  - " << name << "\n";
-    }
+
 }

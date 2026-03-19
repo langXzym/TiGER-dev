@@ -37,6 +37,11 @@
 #define USE_DEDUP_PLAN_A 1
 #endif
 
+// 方案 A 专用选项：如果为 1，则仅执行绕环与相交检测，不做任何点的实际合并和坐标修改
+#ifndef USE_DEDUP_PLAN_A_CHECK_ONLY
+#define USE_DEDUP_PLAN_A_CHECK_ONLY 1
+#endif
+
 namespace endpoint_dedup {
 
 struct Idcoord{
@@ -749,6 +754,7 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
     result.num_endpoints = total_pts;
     if (total_pts == 0) return result;
 
+#if !USE_DEDUP_PLAN_A_CHECK_ONLY
     std::vector<std::array<double, 3>> flat_pts(total_pts);
     std::vector<int> flat_to_lm(total_pts);
     std::vector<int> flat_to_pt(total_pts);
@@ -841,6 +847,7 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
             boundaries[i].coord[j] = canonical_coords[canonical_id_map[i][j]];
         }
     }
+#endif
 
     std::ostream& log_buf = log_stream ? *log_stream : std::cout;
     std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(geometry.surfaces_.size());
