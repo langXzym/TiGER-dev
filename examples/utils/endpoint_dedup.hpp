@@ -30,17 +30,7 @@
 #include <unordered_map>
 #include <vector>
 
-// ================================================================
-// 选择合并策略宏 (1 启用方案 A; 0 启用方案 B)
-// ================================================================
-#ifndef USE_DEDUP_PLAN_A
-#define USE_DEDUP_PLAN_A 1
-#endif
 
-// 方案 A 专用选项：如果为 1，则仅执行绕环与相交检测，不做任何点的实际合并和坐标修改
-#ifndef USE_DEDUP_PLAN_A_CHECK_ONLY
-#define USE_DEDUP_PLAN_A_CHECK_ONLY 1
-#endif
 
 namespace endpoint_dedup {
 
@@ -73,13 +63,6 @@ public:
     std::unordered_map<int,int> curve_gtol;    
     std::unordered_map<int,int> curve_ltog;
     std::vector<IdLineMesh> idLineMeshes;
-
-    // topoMap(const std::unordered_map<int,int>& curve_ltog_,
-    //         const std::unordered_map<int,int>& curve_gtol_)
-    // {
-    //     curve_ltog = curve_ltog_;
-    //     curve_gtol = curve_gtol_;
-    // }
 
     topoMap(std::vector<int>& curves){
         int curve_count = 0;
@@ -591,126 +574,6 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
         }
     }
     return result;
-
-
-    // for (int i = 0; i < total_endpoints; ++i) {
-    //     const auto& pi = endpoint_refs[i];
-    //     const int   lm_i = endpoint_refs[i].
-
-    //     int best_j = -1;
-    //     double best_dist2_any = std::numeric_limits<double>::max();
-
-    //     for (int j = 0; j < total_endpoints; ++j) {
-    //         if (j == i)
-    //             continue;
-    //         const auto& pj = endpoint_pts[j];
-    //         const double dx = pi[0] - pj[0];
-    //         const double dy = pi[1] - pj[1];
-    //         const double dz = pi[2] - pj[2];
-    //         const double dist2 = dx * dx + dy * dy + dz * dz;
-
-    //         if (dist2 < best_dist2_any) {
-    //             best_dist2_any = dist2;
-    //             best_j = j;
-    //         }
-    //     }
-
-    //     if (best_j < 0)
-    //         continue;
-        
-    //     const double dist = std::sqrt(best_dist2_any);
-    //     if (dist > eps) {
-    //         std::ostream* out = log_stream ? log_stream : &std::cerr;
-    //         (*out) << "[endpoint_dedup] warning: forced endpoint merge over eps"
-    //                << " | dist=" << dist
-    //                << " | eps=" << eps
-    //                << " | A=(lm" << endpoint_refs[i].lm_idx
-    //                << ",pt" << endpoint_refs[i].pt_idx << ")"
-    //                << " | B=(lm" << endpoint_refs[best_j].lm_idx
-    //                << ",pt" << endpoint_refs[best_j].pt_idx << ")"
-    //                << std::endl;
-    //     }
-
-    //     if (!uf.same(i, best_j)) {
-    //         uf.unite(i, best_j);
-    //         ++result.num_merges;
-    //         result.merge_log.push_back(
-    //             {endpoint_refs[i].lm_idx, endpoint_refs[i].pt_idx,
-    //              endpoint_refs[best_j].lm_idx, endpoint_refs[best_j].pt_idx,
-    //              endpoint_pts[i], endpoint_pts[best_j], dist});
-    //     }
-    // }
-
-    // for(int i = 0; i < total_endpoints; ++i) {
-    //     if (best_match[i] >= 0) {
-    //         if(best_match[best_match[i]] == i) {
-    //             int j = best_match[i];
-    //             double dx = endpoint_pts[i][0] - endpoint_pts[j][0];
-    //             double dy = endpoint_pts[i][1] - endpoint_pts[j][1];
-    //             double dz = endpoint_pts[i][2] - endpoint_pts[j][2];
-    //             double dist2 = dx * dx + dy * dy + dz * dz;
-    //             const double dist = std::sqrt(dist2);
-    //             if(dist > eps) {
-    //                 std::cerr << "[endpoint_dedup] warning: forced endpoint merge over eps"
-    //                           << " | dist=" << dist
-    //                           << " | eps=" << eps
-    //                           << " | A=(lm" << endpoint_refs[i].lm_idx
-    //                           << ",pt" << endpoint_refs[i].pt_idx << ")"
-    //                           << " | B=(lm" << endpoint_refs[j].lm_idx
-    //                           << ",pt" << endpoint_refs[j].pt_idx << ")"
-    //                           << std::endl;
-    //             }
-    //             if (!uf.same(i, j)) {
-    //                 uf.unite(i, j);
-    //                 ++result.num_merges;
-    //                 result.merge_log.push_back(
-    //                     {endpoint_refs[i].lm_idx, endpoint_refs[i].pt_idx,
-    //                      endpoint_refs[j].lm_idx, endpoint_refs[j].pt_idx,
-    //                      endpoint_pts[i], endpoint_pts[j], dist});
-    //             }
-    //         }
-    //     }
-    // }
-
-    // ---- 步骤 4：分量中点 ----
-    // struct RootAccum {
-    //     std::array<double, 3> sum {{0.0, 0.0, 0.0}};
-    //     int count = 0;
-    // };
-    // std::unordered_map<int, RootAccum> root_accum;
-    // root_accum.reserve(static_cast<std::size_t>(total_endpoints));
-    // for (int i = 0; i < total_endpoints; ++i) {
-    //     const int root = uf.find(i);
-    //     auto& acc = root_accum[root];
-    //     acc.sum[0] += endpoint_pts[i][0];
-    //     acc.sum[1] += endpoint_pts[i][1];
-    //     acc.sum[2] += endpoint_pts[i][2];
-    //     ++acc.count;
-    // }
-
-    // std::unordered_map<int, std::array<double, 3>> root_midpoint;
-    // root_midpoint.reserve(root_accum.size());
-    // for (auto& kv : root_accum) {
-    //     const int root = kv.first;
-    //     const auto& acc = kv.second;
-    //     std::array<double, 3> mid {{
-    //         acc.sum[0] / static_cast<double>(acc.count),
-    //         acc.sum[1] / static_cast<double>(acc.count),
-    //         acc.sum[2] / static_cast<double>(acc.count)}};
-    //     root_midpoint[root] = mid;
-    // }
-
-    // // ---- 步骤 5：仅写回每条 LineMesh 的首尾端点 ----
-    // for (int i = 0; i < total_endpoints; ++i) {
-    //     const int root = uf.find(i);
-    //     const auto it = root_midpoint.find(root);
-    //     if (it == root_midpoint.end())
-    //         continue;
-    //     const auto& ref = endpoint_refs[i];
-    //     boundaries[ref.lm_idx].coord[ref.pt_idx] = it->second;
-    // }
-
-    // return result;
 }
 
 // ================================================================
@@ -873,13 +736,6 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
     return result;
 }
 
-inline DedupeResult dedupe_endpoints(std::vector<TiGER::LineMesh>& boundaries, TiGER::Geometry& geometry, int attempt, std::ostream* log_stream = nullptr) {
-#if USE_DEDUP_PLAN_A
-    return dedupe_endpoints_plan_A(boundaries, geometry, attempt, log_stream);
-#else
-    return dedupe_endpoints_plan_B(boundaries, geometry, attempt, log_stream);
-#endif
-}
 
 } // namespace endpoint_dedup
 

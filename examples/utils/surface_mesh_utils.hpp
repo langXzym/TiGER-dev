@@ -29,15 +29,6 @@ namespace surface_mesh_utils {
 // 参数结构体
 // ============================================================
 
-/**
- * @brief 面网格生成 API 的控制参数
- */
-struct SurfaceMeshAPIParams {
-    int    max_scale_retries = 2;    ///< 调小尺寸场重试次数，默认 0（不重试）
-    double scale_factor      = 0.7;  ///< 每次缩小尺寸场的比例
-    double merge_tol         = 1e-6; ///< mergeMesh 时的容差
-};
-
 struct AutoSizingEstimate {
     double bbox_diag = 0.0;
     double curve_complexity = 1.0;
@@ -252,11 +243,11 @@ inline bool try_aft(
     std::shared_ptr<TiGER::GeometrySurface>& surface,
     const std::vector<TiGER::LineMesh>&       boundaries,
     const TiGER::SizingFunction&              size_fn,
+    TiGER::IsotropicSurfaceParametersTri iso_args,
     TiGER::SurfaceMesh&                       out)
 {
     out = TiGER::SurfaceMesh{};
     try {
-        TiGER::IsotropicSurfaceParametersTri iso_args;
         TiGER::discretize_surface::PSurf_TGrid_AFT(
             surface, boundaries, iso_args, size_fn, out);
     } catch (...) {
@@ -279,16 +270,14 @@ inline bool try_dt_remesh(
     std::shared_ptr<TiGER::GeometrySurface>& surface,
     const std::vector<TiGER::LineMesh>&       boundaries,
     const TiGER::SizingFunction&              size_fn,
+    TiGER::DtSingleSurfaceParameters dts_args,
     TiGER::SurfaceMesh&                       out)
 {
     out = TiGER::SurfaceMesh{};
     try {
-        // Step 1: DT 离散（PSurf_TGrid_STL 使用 DT2D 进行参数空间三角化）
-        TiGER::DtSingleSurfaceParameters dts_args;
-        TiGER::SurfaceMesh dt_mesh;
         TiGER::discretize_surface::PSurf_TGrid_STL(
-            surface, boundaries, dts_args, size_fn, dt_mesh);
-        if (dt_mesh.tris.empty()) return false;
+            surface, boundaries, dts_args, size_fn, out);
+        if (out.tris.empty()) return false; 
     } catch (...) {
         out = TiGER::SurfaceMesh{};
         return false;
