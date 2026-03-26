@@ -22,6 +22,7 @@ namespace TiGER {
  */
 struct SurfaceMeshArgs : public APIPara {
 public:
+
     DEFINE_SETTER(int, max_scale_retries, SurfaceMeshArgs, 3);    ///< 调小尺寸场重试次数，默认 3
     DEFINE_SETTER(double, scale_factor, SurfaceMeshArgs, 0.7);    ///< 每次缩小尺寸场的比例
 

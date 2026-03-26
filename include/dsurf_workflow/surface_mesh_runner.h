@@ -20,6 +20,7 @@
 #include <iostream>
 #include <limits>
 #include <algorithm>
+#include <utility>
 
 namespace TiGER {
 namespace dsurf_workflow {
@@ -30,7 +31,7 @@ public:
         : sm_args(args), log_buf(args.getlog())
     {}
 
-    bool generate(TiGER::Geometry& geometry)
+    bool generate(TiGER::Geometry& geometry, TiGER::SurfaceMesh& output_mesh)
     {
         if (geometry.surfaces_.empty()) {
             (*log_buf) << "[API] Error: no surfaces found in initialized geometry.\n";
@@ -143,23 +144,25 @@ public:
                 if (!face_ok) {
                     TiGER::SurfaceMesh aft_out;
                     if (!utils::try_aft(surface, boundary, scaled_fn, sm_args.getiso_args(), aft_out)) {
-                        (*log_buf) << "[API]   Face " << i << " AFT: meshing failed.\n";
+                        (*log_buf) << "[API]   Face " << i << " AFT: meshing failed.\n";   
+                    }else{
+                        face_ok = true;
+                        mesh = aft_out;
                     }
-                    face_ok = true;
-                    mesh = aft_out;
                 }
 
                 if (!face_ok && sm_args.getuse_dt()) {
                     TiGER::SurfaceMesh dt_out;
                     if (!utils::try_dt_remesh(surface, boundary, scaled_fn, sm_args.getdts_args(), dt_out)) {
                         (*log_buf) << "[API]   Face " << i << " DT+Remesh: meshing failed.\n";
+                    }else{
+                        face_ok = true;
+                        mesh = dt_out;
                     }
-                    face_ok = true;
-                    mesh = dt_out;
                  }
 
                 if (!face_ok) {
-                    (*log_buf) << "[API]   Face " << i << "failed.\n";
+                    (*log_buf) << "[API]   Face " << i << " failed.\n";
                     all_ok = false;
                     break;
                 }
@@ -171,6 +174,7 @@ public:
 
                 if (utils::check_total_intersection(merged)) {
                     (*log_buf) << "[API] Total intersection check passed.\n";
+                    output_mesh = merged;
                     return true;
                 }
                 (*log_buf) << "[API] Total intersection check failed.\n";
@@ -204,7 +208,6 @@ public:
             
             (*log_buf) << "[API] Calling TGrid_Repair to fix STL mesh...\n";
             auto repair_args = sm_args.getrepair_args();
-            repair_args.settmesh_round(false);
             TiGER::SurfaceMesh repaired_stl;
             try {
                 TiGER::discrete_geometry_repair::TGrid_Repair(stl_mesh, repair_args, repaired_stl);
@@ -238,8 +241,9 @@ public:
             (*log_buf) << "[API] Remesh succeeded for attempt " << attempt << ".\n";
 
 
-            if (utils::check_total_intersection(stl_mesh)) {
+            if (utils::check_total_intersection(remeshed_stl)) {
                 (*log_buf) << "[API] Intersection check passed.\n";
+                output_mesh = remeshed_stl;
                 return true;
             } else {
                 (*log_buf) << "[API] Intersection check failed.\n";
@@ -267,11 +271,15 @@ private:
     }
 };
 
-inline bool generate_surface_mesh(TiGER::Geometry& geometry, SurfaceMeshArgs& sm_args)
+inline bool generate_surface_mesh(
+    TiGER::Geometry& geometry,
+    SurfaceMeshArgs& sm_args,
+    TiGER::SurfaceMesh& output_mesh)
 {
     SurfaceMeshRunner runner(sm_args);
-    return runner.generate(geometry);  
+    return runner.generate(geometry, output_mesh);
 }
+
 
 } // namespace dsurf_workflow
 } // namespace TiGER

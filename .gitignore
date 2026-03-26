@@ -10,3 +10,4 @@ output*
 logs*
 .venv*
 .github*
+test_output*

@@ -8,6 +8,7 @@
 #include <cctype>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 #define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
 #if defined(_MSVC_LANG) && _MSVC_LANG < 201703LL
@@ -110,6 +111,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     };
 
     // 动态添加 models/forTests 目录下的所有 step 模型
+    
     for (const auto& base_dir : {"../models", "../../models", "models"}) {
         fs::path test_dir(base_dir);
         test_dir /= "forTests";
@@ -158,7 +160,9 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
             TiGER::Geometry geometry;
             TiGER::readModelParameters read_args;
             TiGER::readGeometry(model_path, geometry, read_args);
-            ok = TiGER::dsurf_workflow::generate_surface_mesh(geometry, params);
+            TiGER::SurfaceMesh output_mesh;
+            ok = TiGER::dsurf_workflow::generate_surface_mesh(geometry, params, output_mesh);
+            TiGER::writeMesh("../test_output/" + model_name + "_mesh.vtk", output_mesh);
         } catch (const std::exception& e) {
             WARN("Exception for " << model_sub_path << ": " << e.what());
         }
