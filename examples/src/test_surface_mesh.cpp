@@ -1,14 +1,15 @@
 #define CATCH_CONFIG_MAIN
 
-
 #include "catch.hpp"
-#include "surface_mesh_api.hpp"
+#include "dsurf_workflow.h"
+#include "liwgeom/geometry_interface_occ.h"
+#include "mesh_io.h"
 #include <direct.h>
+#include <cctype>
 #include <fstream>
 #include <string>
 #include <vector>
 #define _SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING
-// 引入 filesystem 需要注意 MSVC 及 C++ 版本的兼容性
 #if defined(_MSVC_LANG) && _MSVC_LANG < 201703LL
 #include <experimental/filesystem>
 namespace fs = std::experimental::filesystem;
@@ -36,6 +37,49 @@ inline std::string basename_without_extension(const std::string& path)
     return (dot_pos == std::string::npos) ? file_name : file_name.substr(0, dot_pos);
 }
 
+inline void ensure_directory(const std::string& path)
+{
+    try {
+        fs::create_directories(path);
+    } catch (...) {
+        _mkdir(path.c_str());
+    }
+}
+
+class SurfaceMeshTestLogger {
+public:
+    explicit SurfaceMeshTestLogger(const std::string& root_path) : root_path_(root_path)
+    {
+        ensure_directory(root_path_);
+        std::string summary_path = (fs::path(root_path_) / "summary.log").string();
+        summary_.open(summary_path, std::ios::out | std::ios::trunc);
+    }
+
+    std::shared_ptr<std::ostream> prepare_model(const std::string& model_name)
+    {
+        fs::path log_path = fs::path(root_path_) / (model_name + ".log");
+        auto stream = std::make_shared<std::ofstream>(log_path.string(), std::ios::out | std::ios::trunc);
+        if (!static_cast<std::ofstream*>(stream.get())->is_open()) {
+            return nullptr;
+        }
+        return stream;
+    }
+
+    void append_result(const std::string& result)
+    {
+        if (!wrote_header_) {
+            summary_ << "Results:\n";
+            wrote_header_ = true;
+        }
+        summary_ << "  - " << result << std::endl;
+    }
+
+private:
+    std::string   root_path_;
+    std::ofstream summary_;
+    bool          wrote_header_ = false;
+};
+
 TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
 {
     // D 类：简单几何原始测试集
@@ -44,9 +88,9 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // demo_samples 模型：气动外形、船体、涡轮机
     std::vector<std::string> model_sub_paths = {
         // --- D 类 ---
-        // "/CAD_TestSet/D_plane/D_plane.stp",
-        // "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
-        // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
+        "/CAD_TestSet/D_plane/D_plane.stp",
+        "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
+        "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
         // // --- A 类 ---
         // "/CAD_TestSet/A_chain/chain_cf.stp",
         // "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
@@ -71,7 +115,6 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         test_dir /= "forTests";
         if (fs::exists(test_dir) && fs::is_directory(test_dir)) {
             for (const auto& entry : fs::directory_iterator(test_dir)) {
-                // 处理 C++14 (experimental::filesystem) 兼容性，它没有 is_regular_file 成员方法
                 if (fs::is_regular_file(entry.status())) {
                     std::string ext_str = entry.path().extension().string();
                     std::transform(ext_str.begin(), ext_str.end(), ext_str.begin(), [](unsigned char c){ return std::tolower(c); });
@@ -84,21 +127,13 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         }
     }
 
-    surface_mesh_utils::SurfaceMeshAPIParams params;
-    params.max_scale_retries = 3;
-    params.scale_factor      = 0.7;
-    params.merge_tol         = 1e-6;
+    TiGER::SurfaceMeshArgs params;
+    params.setmax_scale_retries(3);
+    params.setscale_factor(0.7);
 
-    _mkdir("../log");
-    std::ofstream log_ofs("../log/output.log", std::ios::out | std::ios::trunc);
-
+    SurfaceMeshTestLogger logger("../test_output");
     std::vector<std::string> models_result;
-    // while(model_sub_paths.size() > 1){
-    //     model_sub_paths.pop_back(); // 限制测试模型数量，避免过长的测试时间
-    // }
-    std::vector<int> index_list = {2};
-    for (int i : index_list) {
-        std::string model_sub_path = model_sub_paths[i];
+    for (auto model_sub_path : model_sub_paths) {
         const std::string model_path = find_first_existing_path({
             "../models" + model_sub_path,
             "../../models" + model_sub_path,
@@ -108,51 +143,32 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
             WARN("Model not found: " << model_sub_path);
             continue;
         }
-
-        // 每个模型使用独立的日志目录，避免多个模型的日志互相覆盖
         const std::string model_name =
             basename_without_extension(model_path);
-        const std::string log_dir = "../log/" + model_name;
-        _mkdir("../log");
-        _mkdir(log_dir.c_str());
-        const std::string output_dir = "../output/" + model_name;
-        _mkdir("../output");
-        _mkdir(output_dir.c_str());
-
-        const std::string log_path = log_dir + "/output.log";
-
-        TiGER::SurfaceMesh output_mesh;
-        std::shared_ptr<std::ostream> log_buf = std::make_shared<std::ofstream>(log_path, std::ios::out | std::ios::trunc);
-        if (!static_cast<std::ofstream*>(log_buf.get())->is_open()) {
-            WARN("Cannot open log file: " << log_path);
-            log_buf = nullptr;
+        
+        auto log_buf = logger.prepare_model(model_name);
+        if (!log_buf) {
+            WARN("Cannot open log file for model: " << model_name);
         }
+        params.setlog(log_buf.get());
 
         bool ok = false;
 
         try {
-            ok = surface_mesh_api::generate_surface_mesh_api(
-                model_path, nullptr, params, output_mesh, output_dir, log_buf.get());
-        } catch (const surface_mesh_api::SurfaceMeshApiException& e) {
+            TiGER::Geometry geometry;
+            TiGER::readModelParameters read_args;
+            TiGER::readGeometry(model_path, geometry, read_args);
+            ok = TiGER::dsurf_workflow::generate_surface_mesh(geometry, params);
+        } catch (const std::exception& e) {
             WARN("Exception for " << model_sub_path << ": " << e.what());
         }
 
-        // 使用 CHECK（非 REQUIRE）：失败后继续执行剩余模型
         CHECK(ok);
         if (ok) {
-            // CHECK(!output_mesh.tris.empty());
-            surface_mesh_api::save_output_mesh(output_mesh, model_name);
             models_result.push_back(model_name + "---success");
         } else {
             models_result.push_back(model_name + "---failed");
-        }
-            // 记录最终失败模型列表
-        if (log_ofs.is_open() && !models_result.empty()) {
-            if(models_result.size() == 1){
-                log_ofs << "Results:\n";
-            }
-            log_ofs << "  - " << models_result.back() << std::endl;
-        }
+        } 
+        logger.append_result(models_result.back());
     }
-
 }

@@ -9,7 +9,9 @@
 #include "sizingfunc.h"
 #include "dsurf_tgrid_bet/discretize_surface_STL.h"
 #include "dsurf_tgrid_bet/discretize_surface_delaunay_parameters.h"
+#include "dsurf_tgrid_bet/tmeshsurf_repair_parameters.h"
 #include "tetgrid_dt/discretize_surface_delaunay_parameters.h"
+#include "tgrid_lobr/tmeshsurf_opt_parameters.h"
 #include <iostream>
 
 namespace TiGER {
@@ -37,8 +39,20 @@ struct SurfaceMeshArgs {
     // 子模块参数
     TiGER::generateStlParameters tess_args;
     TiGER::SurfaceMesh repaired_stl;
+    TiGER::TMeshSurfParameter repair_args;
+    TiGER::TMeshSurfRemeshParameter remesh_args;
     TiGER::IsotropicSurfaceParametersTri iso_args;
     TiGER::DtSingleSurfaceParameters dts_args;
+
+    SurfaceMeshArgs& setrepair_args(const TiGER::TMeshSurfParameter& value) {
+        repair_args = value;
+        return *this;
+    }
+
+    SurfaceMeshArgs& setremesh_args(const TiGER::TMeshSurfRemeshParameter& value) {
+        remesh_args = value;
+        return *this;
+    }
 };
 
 } // namespace dsurf_workflow
