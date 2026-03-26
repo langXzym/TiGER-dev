@@ -1,13 +1,5 @@
 #pragma once
 
-/**
- * @file surface_mesh_utils.hpp
- * @brief 面网格生成 API 辅助工具函数
- *
- * 本文件声明并提供四种面网格算法的接口，以及面内/面间相交检测接口。
- * 所有实现目前为框架骨架（stub），具体逻辑待后续完善（标有 TODO）。
- */
-
 #include "endpoint_loop_detect.hpp"
 #include "tiger.h"
 
@@ -24,10 +16,6 @@
 #include <vector>
 
 namespace surface_mesh_utils {
-
-// ============================================================
-// 参数结构体
-// ============================================================
 
 struct AutoSizingEstimate {
     double bbox_diag = 0.0;
@@ -80,36 +68,7 @@ inline AutoSizingEstimate estimate_auto_sizing(TiGER::Geometry& geometry)
         1e-3);
     return estimate;
 }
-
-// ============================================================
-// 相交检测接口
-// ============================================================
-
-/**
- * @brief 面内相交检测：检测单个曲面的面网格是否存在自相交
- *
- * @param mesh 单个曲面的面网格
- * @return true = 合法（无自相交），false = 存在自相交
- *
- * @note TODO: 调用 TiGER 面内相交检测 API 实现具体逻辑
- */
-inline bool check_face_self_intersection(const TiGER::SurfaceMesh& mesh)
-{
-    if (mesh.tris.empty()) return false;
-    TiGER::discrete_geometry_repair::IntersectionInfo int_info;
-    TiGER::discrete_geometry_repair::TGrid_IntersectionCheck(mesh, int_info);
-    return int_info.int_pairs.empty();
-}
-
-/**
- * @brief 总面相交检测：检测合并后的总面网格是否存在面间相交
- *
- * @param mesh 合并后的总面网格
- * @return true = 合法（无面间相交），false = 存在面间相交
- *
- * @note TODO: 调用 TiGER 面相交检测 API 实现具体逻辑
- */
-inline bool check_total_intersection(const TiGER::SurfaceMesh& mesh)
+inline bool check_intersection(const TiGER::SurfaceMesh& mesh)
 {
     if (mesh.tris.empty()) return false;
     // 直接调用 TiGER 面相交检测 API
@@ -162,20 +121,9 @@ inline bool check_boundary_self_intersection(
             surface->projectFunction(lm.coord[k], proj_eps, prev_uv, uv_cache[k]);
             prev_uv = uv_cache[k]; // 连续传递
         }
-
-        if (!lm.segments.empty()) {
-            for (const auto& seg : lm.segments) {
-                const int i0 = seg[0], i1 = seg[1];
-                if (i0 < 0 || i1 < 0 ||
-                    i0 >= static_cast<int>(lm.coord.size()) ||
-                    i1 >= static_cast<int>(lm.coord.size()) ||
-                    i0 == i1) continue;
-                segments.push_back({uv_cache[i0], uv_cache[i1]});
-            }
-        } else {
-            for (std::size_t k = 1; k < lm.coord.size(); ++k)
-                segments.push_back({uv_cache[k - 1], uv_cache[k]});
-        }
+        for (std::size_t k = 1; k < lm.coord.size(); ++k)
+            segments.push_back({uv_cache[k - 1], uv_cache[k]});
+        
     }
     if (segments.size() < 2) return true;
 
@@ -224,21 +172,6 @@ inline bool check_boundary_self_intersection(
     }
     return true;
 }
-
-
-// ============================================================
-// 四种面网格生成算法接口（含调用框架，具体参数调优待完善）
-// ============================================================
-
-/**
- * @brief 算法 1 - AFT：使用前沿推进法（AFT）生成面网格
- *
- * @param surface    几何曲面对象
- * @param boundaries 曲面边界线网格列表
- * @param size_fn    尺寸场函数
- * @param out        [out] 输出面网格
- * @return true = 成功生成非空网格，false = 失败
- */
 inline bool try_aft(
     std::shared_ptr<TiGER::GeometrySurface>& surface,
     const std::vector<TiGER::LineMesh>&       boundaries,
@@ -257,15 +190,6 @@ inline bool try_aft(
     return !out.tris.empty();
 }
 
-/**
- * @brief 算法 2 - DT + Remesh：使用 PSurf_TGrid_STL（DT法）生成初始面网格，再用 TGrid_Opt 重网格化
- *
- * @param surface    几何曲面对象
- * @param boundaries 曲面边界线网格列表
- * @param size_fn    尺寸场函数
- * @param out        [out] 输出面网格
- * @return true = 成功，false = 失败
- */
 inline bool try_dt_remesh(
     std::shared_ptr<TiGER::GeometrySurface>& surface,
     const std::vector<TiGER::LineMesh>&       boundaries,
@@ -285,59 +209,7 @@ inline bool try_dt_remesh(
     return !out.tris.empty();
 }
 
-/**
- * @brief 算法 3 - STL + Remesh：使用 tessellateGeometry 生成的全局粗 STL，提取指定曲面部分，再用 TGrid_Opt 重网格化
- *
- * @param full_stl_mesh  由 tessellateGeometry 生成的全模型 STL 面网格（regions 对应曲面索引）
- * @param surf_idx       当前曲面在 Geometry.surfaces_ 中的索引
- * @param size_fn        尺寸场函数
- * @param out            [out] 输出面网格
- * @return true = 成功，false = 失败
- */
-inline bool try_stl_remesh(
-    const TiGER::SurfaceMesh&  full_stl_mesh,
-    int                        surf_idx,
-    const TiGER::SizingFunction& size_fn,
-    TiGER::SurfaceMesh&        out)
-{
-    out = TiGER::SurfaceMesh{};
-    try {
-    } catch (...) {
-        out = TiGER::SurfaceMesh{};
-        return false;
-    }
-    return !out.tris.empty();
-}
 
-/**
- * @brief 算法 4 - Hole Filling + Remesh：修复漏洞/自交后再重网格化
- *
- * 策略：先用 STL 法生成粗网格，再用 TGrid_Repair 修复（填孔/去自交），
- * 最后用 TGrid_Opt 进行平滑优化。
- *
- * @param surface    几何曲面对象
- * @param boundaries 曲面边界线网格列表
- * @param size_fn    尺寸场函数
- * @param out        [out] 输出面网格
- * @return true = 成功，false = 失败
- *
- * @note TODO: 调优 TGrid_Repair 和 TGrid_Opt 参数
- */
-inline bool try_hole_filling_remesh(
-    std::shared_ptr<TiGER::GeometrySurface>& surface,
-    const std::vector<TiGER::LineMesh>&       boundaries,
-    const TiGER::SizingFunction&              size_fn,
-    TiGER::SurfaceMesh&                       out)
-{
-    out = TiGER::SurfaceMesh{};
-    try {
-
-    } catch (...) {
-        out = TiGER::SurfaceMesh{};
-        return false;
-    }
-    return !out.tris.empty();
-}
 
 // ============================================================
 // 内外环识别
@@ -426,31 +298,6 @@ inline std::vector<LoopType> classify_loop_orientations(
         types[li] = (li == outer_idx) ? LoopType::Outer : LoopType::Inner;
     }
     return types;
-}
-
-/**
- * @brief 离散单条曲线，并自动补全 segments = {0,1},{1,2},...,{n-2,n-1}
- *
- * PCurve_LGrid_Legacy 只填充 coord，不填充 segments。
- * coord 本身按线上顺序排列，因此可直接逐段连接。
- *
- * @param curve   几何曲线对象
- * @param size_fn 尺寸场函数
- * @param out     [out] 输出线网格（coord + segments 均已填充）
- */
-inline void discretize_curve(
-    const std::shared_ptr<TiGER::GeometryCurve>& curve,
-    const TiGER::SizingFunction&                 size_fn,
-    TiGER::CurveParameters&                      cv_args,
-    TiGER::LineMesh&                             out)
-{
-    TiGER::discretize_curve::PCurve_LGrid_Legacy(curve, size_fn, cv_args, out);
-
-    const int n = static_cast<int>(out.coord.size());
-    out.segments.clear();
-    out.segments.reserve(n > 1 ? n - 1 : 0);
-    for (int k = 0; k + 1 < n; ++k)
-        out.segments.push_back({k, k + 1});
 }
 
 } // namespace surface_mesh_utils

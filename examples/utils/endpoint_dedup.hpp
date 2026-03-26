@@ -1,22 +1,4 @@
 #pragma once
-
-/**
- * @file endpoint_dedup.hpp
- * @brief 端点去重
- *
- * 解决问题：几何核（OCC）对曲面进行拓扑分类后，同一几何顶点可能在不同曲线端点处
- * 被描述为坐标极近但数值上不完全相同的两个点。这导致后续绕环 DFS 无法正确成环。
- *
- * 核心策略：
- *   - 只对 boundaries 中每条 LineMesh 的首尾端点做规范化；
- *   - 采用自适应阈值 eps = min_segment_length × 0.1 作为风险告警阈值；
- *   - 端点合并使用 O(n^2) 暴力最近邻策略：每个端点都与其最近端点并查集合并；
- *   - 若最近距离 > eps，报警但仍执行合并；
- *   - 并查集分量坐标取分量中点（均值）并仅写回各 LineMesh 的首尾端点。
- *
- * 绕环检测、悬挂链诊断等拓扑逻辑已拆分至 endpoint_loop_detect.hpp。
- */
-
 #include "tiger.h"
 #include "endpoint_loop_detect.hpp"
 #include "surface_mesh_utils.hpp"
@@ -45,9 +27,6 @@ struct IdLineMesh{
         TiGER::LineMesh lm;
         for(const auto& idcoord : id_coord){
             lm.coord.push_back(idcoord.coord);
-        }
-        for(int i = 0; i + 1 < lm.coord.size(); ++i){
-            lm.segments.push_back({i, i + 1});
         }
         return lm;
     }
@@ -383,22 +362,7 @@ inline void dump_loop_fail_diag(
                 << res.message << "\n";
 }
 
-// ================================================================
-// 3. 核心去重函数
-// ================================================================
 
-/**
- * @brief 对一组 LineMesh 的首尾端点进行自适应精准合并。
- *
- * 对 boundaries 中每条 LineMesh 的首尾端点做规范化（中间点不改）。
- * 每个端点选择其最近端点进行并查集合并，若最近距离超过 eps 则报警但不阻断。
- * 自闭合曲线（如整圆）仅有首尾端点时也可在该策略下被合并。
- *
- * 算法：O(E^2) 暴力最近邻 + Union-Find，E 为所有曲线端点数。
- *
- * @param[in,out] boundaries  边界 LineMesh 列表（仅首尾端点将被就地修改为规范坐标）
- * @return DedupeResult       合并元信息
- */
 inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry, int attempt,std::ostream* log_stream = nullptr)
 {
     std::vector<std::vector<int>>& topo_surf_to_curves_ = geometry.topo_surf_to_curves_;
@@ -617,7 +581,6 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
     result.num_endpoints = total_pts;
     if (total_pts == 0) return result;
 
-#if !USE_DEDUP_PLAN_A_CHECK_ONLY
     std::vector<std::array<double, 3>> flat_pts(total_pts);
     std::vector<int> flat_to_lm(total_pts);
     std::vector<int> flat_to_pt(total_pts);
@@ -710,7 +673,6 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
             boundaries[i].coord[j] = canonical_coords[canonical_id_map[i][j]];
         }
     }
-#endif
 
     std::ostream& log_buf = log_stream ? *log_stream : std::cout;
     std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(geometry.surfaces_.size());

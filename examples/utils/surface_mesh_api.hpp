@@ -49,19 +49,6 @@ struct SurfaceMeshArgs {
 };
 
 namespace surface_mesh_api {
-class SurfaceMeshApiException : public std::runtime_error {
-public:
-    SurfaceMeshApiException(const std::string& reason)
-        : std::runtime_error(build_message(reason))
-    {
-    }
-
-private:
-    static std::string build_message(const std::string& reason)
-    {
-        return "[API] " + reason;
-    }
-};
 
 class SurfaceMeshApiRunner {
 public:
@@ -148,7 +135,7 @@ public:
             std::vector<TiGER::LineMesh> segments(geometry.curves_.size());
             TiGER::CurveParameters curve_args;
             for (int i = 0; i < static_cast<int>(geometry.curves_.size()); ++i) {
-                discretize_curve(
+                TiGER::discretize_curve::PCurve_LGrid_Legacy(
                     geometry.curves_[i], scaled_fn, curve_args, segments[i]);
             }
             
@@ -212,7 +199,7 @@ public:
                 TiGER::mergeMesh(face_meshes, merged);
                 (*log_buf) << "[API] Merged mesh: " << merged.tris.size() << " triangles.\n";
 
-                if (check_total_intersection(merged)) {
+                if (check_intersection(merged)) {
                     (*log_buf) << "[API] Total intersection check passed.\n";
                     return true;
                 }
@@ -243,8 +230,7 @@ public:
                 };
             TiGER::SurfaceMesh stl_mesh;
             TiGER::generateStlParameters tess_args = sm_args.tess_args;
-            // TiGER::tessellateGeometry(geometry, stl_mesh, sm_args.tess_args);//会报错
-            TiGER::tessellateGeometry(geometry, stl_mesh, tess_args);//不报错，神秘
+            TiGER::tessellateGeometry(geometry, stl_mesh, tess_args);
             
             (*log_buf) << "[API] Calling TGrid_Repair to fix STL mesh...\n";
             TiGER::TMeshSurfParameter repair_args;
@@ -260,7 +246,7 @@ public:
                 (*log_buf) << "[API] Exception in TGrid_Repair caught. Proceeding with original STL mesh.\n";
             }
 
-            if (check_total_intersection(stl_mesh)) {
+            if (check_intersection(stl_mesh)) {
                 (*log_buf) << "[API] Intersection check passed.\n";
                 return true;
             } else {
@@ -285,7 +271,8 @@ public:
 
     [[noreturn]] void fail(const std::string& reason)
     {
-        throw SurfaceMeshApiException(reason);
+        // 抛出运行时异常
+        throw std::runtime_error(reason);
     }
 
     inline void dump_loop_fail_diag(
