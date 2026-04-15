@@ -253,6 +253,10 @@ public:
 
         double current_scale = 1.0; // fallback 用的全局缩放
         (*log_buf) << "[API] Failed to generate mesh after " << max_retries << " attempts.\n";
+        if (!sm_args.getuse_stl()) {
+            (*log_buf) << "[API] STL fallback disabled by use_stl=false.\n";
+            fail("all attempts exhausted; STL fallback disabled by use_stl=false");
+        }
         (*log_buf) << "[API] Starting fallback: STL (tessellateGeometry) + Remesh with rescaling.\n";
         for(int attempt = 0; attempt <= max_retries; ++attempt){
             if (attempt > 0) {

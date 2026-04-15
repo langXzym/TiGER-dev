@@ -31,6 +31,7 @@ public:
 
     // 算法开关
     DEFINE_SETTER(bool, use_dt, SurfaceMeshArgs, false);
+    DEFINE_SETTER(bool, use_stl, SurfaceMeshArgs, true);
     DEFINE_SETTER(bool, use_dedup, SurfaceMeshArgs, false);
     DEFINE_SETTER(int, dedup_plan, SurfaceMeshArgs, 1);
 
