@@ -87,7 +87,10 @@ public:
         const int num_faces  = static_cast<int>(geometry.surfaces_.size());
         const int num_curves = static_cast<int>(geometry.curves_.size());
 
-        // 每个面独立的尺寸缩放因子
+        // 每条曲线独立的尺寸缩放因子
+        std::vector<double> curve_scales(num_curves, 1.0);
+
+        // 每个面的有效 scale（= 其边界线 scale 的最小值），增量维护
         std::vector<double> face_scales(num_faces, 1.0);
 
         // 标记哪些面需要（重新）生成网格，初始全部需要
@@ -98,31 +101,21 @@ public:
         std::vector<TiGER::SurfaceMesh> face_meshes(num_faces);
         TiGER::CurveParameters curve_args;
 
-        // 每条曲线上一轮的有效缩放值（初始 0 强制首轮全部离散）
+        // 每条曲线上一轮的缩放值（初始 0 强制首轮全部离散）
         std::vector<double> prev_curve_scales(num_curves, 0.0);
-
-        // 辅助：计算曲线的有效缩放 = 使用该曲线的所有面中最大的 face_scale
-        auto effective_curve_scale = [&](int curve_idx) -> double {
-            double s = 1.0;
-            if (curve_idx < static_cast<int>(geometry.topo_curve_to_surfs_.size())) {
-                for (int f : geometry.topo_curve_to_surfs_[curve_idx])
-                    s = std::max(s, face_scales[f]);
-            }
-            return s;
-        };
 
         for (int attempt = 0; attempt <= max_retries; ++attempt) {
             (*log_buf) << "\n============================================================\n";
             (*log_buf) << "[API] Attempt " << attempt << " / " << max_retries << "\n";
             (*log_buf) << "============================================================\n";
 
-            // ---- 1. 仅重新离散缩放值发生变化的曲线 ----
+            // ---- 1. 仅重新离散 scale 发生变化的曲线 ----
             std::vector<bool> curve_changed(num_curves, false);
             for (int c = 0; c < num_curves; ++c) {
-                double cs = effective_curve_scale(c);
-                if (cs != prev_curve_scales[c]) {
+                if (curve_scales[c] != prev_curve_scales[c]) {
                     curve_changed[c] = true;
-                    prev_curve_scales[c] = cs;
+                    prev_curve_scales[c] = curve_scales[c];
+                    const double cs = curve_scales[c];
                     TiGER::SizingFunction curve_fn =
                         [&size_fn, cs](const double& x, const double& y, const double& z) {
                             return size_fn(x, y, z) * cs;
@@ -132,12 +125,14 @@ public:
                 }
             }
 
-            // 曲线离散结果变了 → 使用该曲线的面必须重新生成网格
+            // 曲线离散结果变了 → 使用该曲线的面必须重新生成网格，并更新面的 scale
             for (int c = 0; c < num_curves; ++c) {
                 if (!curve_changed[c]) continue;
                 if (c < static_cast<int>(geometry.topo_curve_to_surfs_.size())) {
-                    for (int f : geometry.topo_curve_to_surfs_[c])
+                    for (int f : geometry.topo_curve_to_surfs_[c]) {
                         needs_mesh[f] = true;
+                        face_scales[f] = std::min(face_scales[f], curve_scales[c]);
+                    }
                 }
             }
 
@@ -152,6 +147,7 @@ public:
                     endpoint_dedup::dedupe_endpoints_plan_B(segments, geometry, attempt, &(*log_buf));
                 if (!dedup_res.check_ok) {
                     (*log_buf) << "[API] ------ Endpoint deduplication failed in attempt ------ " << attempt << ".\n";
+                    // fail("Endpoint-deduplication or Loop-check failed");
                 }
             }
 
@@ -188,6 +184,8 @@ public:
                     if (!utils::try_aft(surface, boundary, face_fn, sm_args.getiso_args(), aft_out)) {
                         (*log_buf) << "[API]   Face " << i << " AFT: meshing failed.\n";
                     } else {
+                        (*log_buf) << "[API]   Face " << i << " AFT: meshing succeeded with "
+                                   << aft_out.tris.size() << " triangles.\n";
                         face_ok = true;
                         mesh = aft_out;
                     }
@@ -198,6 +196,8 @@ public:
                     if (!utils::try_dt_remesh(surface, boundary, face_fn, sm_args.getdts_args(), dt_out)) {
                         (*log_buf) << "[API]   Face " << i << " DT+Remesh: meshing failed.\n";
                     } else {
+                        (*log_buf) << "[API]   Face " << i << " DT+Remesh: meshing succeeded with "
+                                   << dt_out.tris.size() << " triangles.\n";
                         face_ok = true;
                         mesh = dt_out;
                     }
@@ -227,30 +227,26 @@ public:
                 (*log_buf) << "[API] " << failed_faces.size() << " face(s) failed.\n";
             }
 
-            // ---- 6. 为下一轮准备：仅对失败面及其相邻面加密尺寸 ----
+            // ---- 6. 为下一轮准备：加密失败面的边界线（每条线仅加密一次） ----
             if (attempt < max_retries) {
+                // 标记本轮已加密的曲线，防止同一条线被多个失败面重复加密
+                std::vector<bool> curve_refined(num_curves, false);
+
                 if (!failed_faces.empty()) {
-                    // 失败面 + 相邻面 尺寸加密
                     for (int f : failed_faces) {
-                        face_scales[f] *= sm_args.getscale_factor();
-                        needs_mesh[f] = true;
-                        for (int curve_id : geometry.topo_surf_to_curves_[f]) {
-                            if (curve_id < static_cast<int>(geometry.topo_curve_to_surfs_.size())) {
-                                for (int adj : geometry.topo_curve_to_surfs_[curve_id]) {
-                                    if (adj != f) {
-                                        face_scales[adj] *= sm_args.getscale_factor();
-                                        needs_mesh[adj] = true;
-                                    }
+                        if (f < static_cast<int>(geometry.topo_surf_to_curves_.size())) {
+                            for (int c : geometry.topo_surf_to_curves_[f]) {
+                                if (!curve_refined[c]) {
+                                    curve_scales[c] *= sm_args.getscale_factor();
+                                    curve_refined[c] = true;
                                 }
                             }
                         }
                     }
                 } else {
-                    // 所有面都成功但相交检测失败，无法定位问题面 → 全局加密
-                    for (int i = 0; i < num_faces; ++i) {
-                        face_scales[i] *= sm_args.getscale_factor();
-                        needs_mesh[i] = true;
-                    }
+                    // 所有面都成功但相交检测失败 → 全局加密
+                    for (int c = 0; c < num_curves; ++c)
+                        curve_scales[c] *= sm_args.getscale_factor();
                 }
             }
         }

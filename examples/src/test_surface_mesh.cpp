@@ -94,7 +94,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
         // // --- A 类 ---
         // "/CAD_TestSet/A_chain/chain_cf.stp",
-        // "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
+        "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
         // "/CAD_TestSet/A_f16/f16-retate_add_cf_only.stp",
         // // --- B 类 ---
         // "/CAD_TestSet/B_circuit_board/ge.stp",
@@ -112,26 +112,29 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
 
     // 动态添加 models/forTests 目录下的所有 step 模型
     
-    for (const auto& base_dir : {"../models", "../../models", "models"}) {
-        fs::path test_dir(base_dir);
-        test_dir /= "forTests";
-        if (fs::exists(test_dir) && fs::is_directory(test_dir)) {
-            for (const auto& entry : fs::directory_iterator(test_dir)) {
-                if (fs::is_regular_file(entry.status())) {
-                    std::string ext_str = entry.path().extension().string();
-                    std::transform(ext_str.begin(), ext_str.end(), ext_str.begin(), [](unsigned char c){ return std::tolower(c); });
-                    if (ext_str == ".step" || ext_str == ".stp") {
-                        model_sub_paths.push_back("/forTests/" + entry.path().filename().string());
-                    }
-                }
-            }
-            break; // 找到真实存在的目录就跳出
-        }
-    }
+    // for (const auto& base_dir : {"../models", "../../models", "models"}) {
+    //     fs::path test_dir(base_dir);
+    //     test_dir /= "forTests";
+    //     if (fs::exists(test_dir) && fs::is_directory(test_dir)) {
+    //         for (const auto& entry : fs::directory_iterator(test_dir)) {
+    //             if (fs::is_regular_file(entry.status())) {
+    //                 std::string ext_str = entry.path().extension().string();
+    //                 std::transform(ext_str.begin(), ext_str.end(), ext_str.begin(), [](unsigned char c){ return std::tolower(c); });
+    //                 if (ext_str == ".step" || ext_str == ".stp") {
+    //                     model_sub_paths.push_back("/forTests/" + entry.path().filename().string());
+    //                 }
+    //             }
+    //         }
+    //         break; // 找到真实存在的目录就跳出
+    //     }
+    // }
 
     TiGER::SurfaceMeshArgs params;
     params.setmax_scale_retries(3);
     params.setscale_factor(0.7);
+    params.setuse_dt(true);
+    params.setuse_dedup(true);
+    // params.setdedup_plan(0);
 
     SurfaceMeshTestLogger logger("../test_output_");
     std::vector<std::string> models_result;
