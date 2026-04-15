@@ -83,69 +83,111 @@ public:
             };
         }
 
-        double current_scale = 1.0;
         const int max_retries = sm_args.getmax_scale_retries();
+        const int num_faces  = static_cast<int>(geometry.surfaces_.size());
+        const int num_curves = static_cast<int>(geometry.curves_.size());
+
+        // 每个面独立的尺寸缩放因子
+        std::vector<double> face_scales(num_faces, 1.0);
+
+        // 标记哪些面需要（重新）生成网格，初始全部需要
+        std::vector<bool> needs_mesh(num_faces, true);
+
+        // 持久存储：曲线离散结果 & 面网格
+        std::vector<TiGER::LineMesh> segments(num_curves);
+        std::vector<TiGER::SurfaceMesh> face_meshes(num_faces);
+        TiGER::CurveParameters curve_args;
+
+        // 每条曲线上一轮的有效缩放值（初始 0 强制首轮全部离散）
+        std::vector<double> prev_curve_scales(num_curves, 0.0);
+
+        // 辅助：计算曲线的有效缩放 = 使用该曲线的所有面中最大的 face_scale
+        auto effective_curve_scale = [&](int curve_idx) -> double {
+            double s = 1.0;
+            if (curve_idx < static_cast<int>(geometry.topo_curve_to_surfs_.size())) {
+                for (int f : geometry.topo_curve_to_surfs_[curve_idx])
+                    s = std::max(s, face_scales[f]);
+            }
+            return s;
+        };
 
         for (int attempt = 0; attempt <= max_retries; ++attempt) {
-            if (attempt > 0) {
-                current_scale *= sm_args.getscale_factor();
-            }
-
             (*log_buf) << "\n============================================================\n";
-            (*log_buf) << "[API] Starting attempt " << attempt
-                     << " / " << max_retries
-                     << " | scale=" << current_scale << "\n";
+            (*log_buf) << "[API] Attempt " << attempt << " / " << max_retries << "\n";
             (*log_buf) << "============================================================\n";
 
-            const double scale = current_scale;
-            TiGER::SizingFunction scaled_fn =
-                [&size_fn, scale](const double& x, const double& y, const double& z) {
-                    return size_fn(x, y, z) * scale;
-                };
-
-            std::vector<TiGER::LineMesh> segments(geometry.curves_.size());
-            TiGER::CurveParameters curve_args;
-            for (int i = 0; i < static_cast<int>(geometry.curves_.size()); ++i) {
-                TiGER::discretize_curve::PCurve_LGrid_Legacy(
-                    geometry.curves_[i], scaled_fn, curve_args, segments[i]);
+            // ---- 1. 仅重新离散缩放值发生变化的曲线 ----
+            std::vector<bool> curve_changed(num_curves, false);
+            for (int c = 0; c < num_curves; ++c) {
+                double cs = effective_curve_scale(c);
+                if (cs != prev_curve_scales[c]) {
+                    curve_changed[c] = true;
+                    prev_curve_scales[c] = cs;
+                    TiGER::SizingFunction curve_fn =
+                        [&size_fn, cs](const double& x, const double& y, const double& z) {
+                            return size_fn(x, y, z) * cs;
+                        };
+                    TiGER::discretize_curve::PCurve_LGrid_Legacy(
+                        geometry.curves_[c], curve_fn, curve_args, segments[c]);
+                }
             }
-            
-            if(sm_args.getuse_dedup()){
-                auto dedup_res = sm_args.getdedup_plan() == 1 ? 
-                endpoint_dedup::dedupe_endpoints_plan_A(segments, geometry, attempt, &(*log_buf)) :
-                endpoint_dedup::dedupe_endpoints_plan_B(segments, geometry, attempt, &(*log_buf));
-                bool ok = dedup_res.check_ok;
-                if(!ok){
+
+            // 曲线离散结果变了 → 使用该曲线的面必须重新生成网格
+            for (int c = 0; c < num_curves; ++c) {
+                if (!curve_changed[c]) continue;
+                if (c < static_cast<int>(geometry.topo_curve_to_surfs_.size())) {
+                    for (int f : geometry.topo_curve_to_surfs_[c])
+                        needs_mesh[f] = true;
+                }
+            }
+
+            // ---- 2. 去重（仅在有曲线变化时执行） ----
+            bool any_curve_changed = false;
+            for (int c = 0; c < num_curves; ++c) {
+                if (curve_changed[c]) { any_curve_changed = true; break; }
+            }
+            if (sm_args.getuse_dedup() && any_curve_changed) {
+                auto dedup_res = sm_args.getdedup_plan() == 1 ?
+                    endpoint_dedup::dedupe_endpoints_plan_A(segments, geometry, attempt, &(*log_buf)) :
+                    endpoint_dedup::dedupe_endpoints_plan_B(segments, geometry, attempt, &(*log_buf));
+                if (!dedup_res.check_ok) {
                     (*log_buf) << "[API] ------ Endpoint deduplication failed in attempt ------ " << attempt << ".\n";
                 }
             }
 
-
-            std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(
-                geometry.surfaces_.size());
-
+            // ---- 3. 构建面边界 ----
+            std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(num_faces);
             for (int i = 0; i < static_cast<int>(geometry.topo_surf_to_curves_.size()); ++i) {
                 for (int curve_idx : geometry.topo_surf_to_curves_[i])
                     surface_boundaries[i].push_back(segments[curve_idx]);
             }
 
-            bool all_ok = true;
-            std::vector<TiGER::SurfaceMesh> face_meshes(geometry.surfaces_.size());
-            
-            for (int i = 0; i < static_cast<int>(geometry.surfaces_.size()); ++i) {
-                (*log_buf) << "[API]  Face " << i
-                             << " (curves=" << surface_boundaries[i].size() << ") ...\n";
+            // ---- 4. 仅对 needs_mesh 的面生成网格 ----
+            std::vector<int> failed_faces;
+            for (int i = 0; i < num_faces; ++i) {
+                if (!needs_mesh[i]) continue;
 
-                auto&       surface = geometry.surfaces_[i];
+                (*log_buf) << "[API]  Face " << i
+                           << " (scale=" << face_scales[i]
+                           << ", curves=" << surface_boundaries[i].size() << ") ...\n";
+
+                auto&       surface  = geometry.surfaces_[i];
                 const auto& boundary = surface_boundaries[i];
                 TiGER::SurfaceMesh& mesh = face_meshes[i];
+
+                const double fs = face_scales[i];
+                TiGER::SizingFunction face_fn =
+                    [&size_fn, fs](const double& x, const double& y, const double& z) {
+                        return size_fn(x, y, z) * fs;
+                    };
+
                 bool face_ok = false;
 
                 if (!face_ok) {
                     TiGER::SurfaceMesh aft_out;
-                    if (!utils::try_aft(surface, boundary, scaled_fn, sm_args.getiso_args(), aft_out)) {
-                        (*log_buf) << "[API]   Face " << i << " AFT: meshing failed.\n";   
-                    }else{
+                    if (!utils::try_aft(surface, boundary, face_fn, sm_args.getiso_args(), aft_out)) {
+                        (*log_buf) << "[API]   Face " << i << " AFT: meshing failed.\n";
+                    } else {
                         face_ok = true;
                         mesh = aft_out;
                     }
@@ -153,21 +195,24 @@ public:
 
                 if (!face_ok && sm_args.getuse_dt()) {
                     TiGER::SurfaceMesh dt_out;
-                    if (!utils::try_dt_remesh(surface, boundary, scaled_fn, sm_args.getdts_args(), dt_out)) {
+                    if (!utils::try_dt_remesh(surface, boundary, face_fn, sm_args.getdts_args(), dt_out)) {
                         (*log_buf) << "[API]   Face " << i << " DT+Remesh: meshing failed.\n";
-                    }else{
+                    } else {
                         face_ok = true;
                         mesh = dt_out;
                     }
-                 }
+                }
 
-                if (!face_ok) {
+                if (face_ok) {
+                    needs_mesh[i] = false;
+                } else {
                     (*log_buf) << "[API]   Face " << i << " failed.\n";
-                    all_ok = false;
-                    break;
+                    failed_faces.push_back(i);
                 }
             }
-            if (all_ok) {
+
+            // ---- 5. 结果判定 ----
+            if (failed_faces.empty()) {
                 TiGER::SurfaceMesh merged;
                 TiGER::mergeMesh(face_meshes, merged);
                 (*log_buf) << "[API] Merged mesh: " << merged.tris.size() << " triangles.\n";
@@ -179,11 +224,38 @@ public:
                 }
                 (*log_buf) << "[API] Total intersection check failed.\n";
             } else {
-                (*log_buf) << "[API] Some faces could not be meshed.\n";
+                (*log_buf) << "[API] " << failed_faces.size() << " face(s) failed.\n";
+            }
+
+            // ---- 6. 为下一轮准备：仅对失败面及其相邻面加密尺寸 ----
+            if (attempt < max_retries) {
+                if (!failed_faces.empty()) {
+                    // 失败面 + 相邻面 尺寸加密
+                    for (int f : failed_faces) {
+                        face_scales[f] *= sm_args.getscale_factor();
+                        needs_mesh[f] = true;
+                        for (int curve_id : geometry.topo_surf_to_curves_[f]) {
+                            if (curve_id < static_cast<int>(geometry.topo_curve_to_surfs_.size())) {
+                                for (int adj : geometry.topo_curve_to_surfs_[curve_id]) {
+                                    if (adj != f) {
+                                        face_scales[adj] *= sm_args.getscale_factor();
+                                        needs_mesh[adj] = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // 所有面都成功但相交检测失败，无法定位问题面 → 全局加密
+                    for (int i = 0; i < num_faces; ++i) {
+                        face_scales[i] *= sm_args.getscale_factor();
+                        needs_mesh[i] = true;
+                    }
+                }
             }
         }
 
-        current_scale = 1.0; // reset scale for diagnostics
+        double current_scale = 1.0; // fallback 用的全局缩放
         (*log_buf) << "[API] Failed to generate mesh after " << max_retries << " attempts.\n";
         (*log_buf) << "[API] Starting fallback: STL (tessellateGeometry) + Remesh with rescaling.\n";
         for(int attempt = 0; attempt <= max_retries; ++attempt){

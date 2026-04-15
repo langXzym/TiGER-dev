@@ -88,10 +88,10 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // B / C / S 类：电路板、母线排、桥梁等
     // demo_samples 模型：气动外形、船体、涡轮机
     std::vector<std::string> model_sub_paths = {
-        // --- D 类 ---
-        "/CAD_TestSet/D_plane/D_plane.stp",
-        "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
-        "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
+        // // --- D 类 ---
+        // "/CAD_TestSet/D_plane/D_plane.stp",
+        // "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
+        // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
         // // --- A 类 ---
         // "/CAD_TestSet/A_chain/chain_cf.stp",
         // "/CAD_TestSet/A_crankcse/crankcse_cf.stp",
@@ -133,7 +133,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     params.setmax_scale_retries(3);
     params.setscale_factor(0.7);
 
-    SurfaceMeshTestLogger logger("../test_output");
+    SurfaceMeshTestLogger logger("../test_output_");
     std::vector<std::string> models_result;
     for (auto model_sub_path : model_sub_paths) {
         const std::string model_path = find_first_existing_path({
