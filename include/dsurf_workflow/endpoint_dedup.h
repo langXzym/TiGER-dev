@@ -215,46 +215,46 @@ inline void dump_loop_fail_diag(
                 log_buf << " -> ";
             log_buf << ids[i];
         }
-        log_buf << "]\n";
+        log_buf << "]" << std::endl;
     };
 
-    log_buf << "\n============================================================\n";
-    log_buf << "Surface Mesh Preprocess Diagnostic Log\n";
-    log_buf << "============================================================\n";
-    log_buf << "Attempt: " << attempt << "\n";
-    log_buf << "Face Index: " << face_idx << "\n";
-    log_buf << "Failure Reason: " << res.message << "\n";
-    log_buf << "Canonical Node Count: " << coords.size() << "\n";
+    log_buf << std::endl << "============================================================" << std::endl;
+    log_buf << "Surface Mesh Preprocess Diagnostic Log" << std::endl;
+    log_buf << "============================================================" << std::endl;
+    log_buf << "Attempt: " << attempt << std::endl;
+    log_buf << "Face Index: " << face_idx << std::endl;
+    log_buf << "Failure Reason: " << res.message << std::endl;
+    log_buf << "Canonical Node Count: " << coords.size() << std::endl;
 
-    log_buf << "\n1. Canonical Node Map (count=" << coords.size() << ")\n";
+    log_buf << "\n1. Canonical Node Map (count=" << coords.size() << ")" << std::endl;
 
-    log_buf << "\n2. Raw Boundaries (count=" << boundary.size() << ")\n";
+    log_buf << "\n2. Raw Boundaries (count=" << boundary.size() << ")" << std::endl;
     for (int k = 0; k < static_cast<int>(boundary.size()); ++k) {
         const auto& ids = res.canonical_id_map[k];
-        log_buf << "  boundary[" << k << "] points=" << ids.size() << "\n";
+        log_buf << "  boundary[" << k << "] points=" << ids.size() << std::endl;
         dump_id_sequence(ids, "    ");
     }
 
-    log_buf << "\n3. Detected Loops (count=" << res.loops.size() << ")\n";
+    log_buf << "\n3. Detected Loops (count=" << res.loops.size() << ")" << std::endl;
     for (int li = 0; li < static_cast<int>(res.loops.size()); ++li) {
         const auto& loop = res.loops[li];
-        log_buf << "  loop[" << li << "] points=" << loop.size() << "\n";
+        log_buf << "  loop[" << li << "] points=" << loop.size() << std::endl;
         dump_id_sequence(loop, "    ");
     }
 
-    log_buf << "\n4. Dangling Chains (count=" << res.dangling_chains.size() << ")\n";
+    log_buf << "\n4. Dangling Chains (count=" << res.dangling_chains.size() << ")" << std::endl;
     for (int ci = 0; ci < static_cast<int>(res.dangling_chains.size()); ++ci) {
         const auto& chain = res.dangling_chains[ci];
-        log_buf << "  chain[" << ci << "] points=" << chain.size() << "\n";
+        log_buf << "  chain[" << ci << "] points=" << chain.size() << std::endl;
         dump_id_sequence(chain, "    ");
     }
 
     log_buf << "\n5. Duplicate Topology Edges Dropped During Graph Build (count="
-                << res.duplicate_topo_edges.size() << ")\n";
+                << res.duplicate_topo_edges.size() << ")" << std::endl;
     for (int di = 0; di < static_cast<int>(res.duplicate_topo_edges.size()); ++di) {
         const auto& dup = res.duplicate_topo_edges[di];
         log_buf << "  duplicate[" << di << "] boundary=" << dup.boundary_idx
-                    << ", canonical=(" << dup.canonical_a << "," << dup.canonical_b << ")\n";
+                    << ", canonical=(" << dup.canonical_a << "," << dup.canonical_b << ")" << std::endl;
     }
 
     if (!res.dangling_chains.empty() && !coords.empty()) {
@@ -267,7 +267,7 @@ inline void dump_loop_fail_diag(
                 free_ends.push_back({ch.back(), ci});
         }
 
-        log_buf << "\n6. Free-End Gap Analysis\n";
+        log_buf << "\n6. Free-End Gap Analysis" << std::endl;
         for (const auto& fe : free_ends) {
             const auto& pa = coords[fe.node];
             double      min_dist = std::numeric_limits<double>::max();
@@ -304,16 +304,16 @@ inline void dump_loop_fail_diag(
                         << ", gap=" << min_dist;
             if (pair_chain >= 0)
                 log_buf << ", likely paired with chain[" << pair_chain << "] free end";
-            log_buf << "\n";
+            log_buf << std::endl;
         }
     } else {
-        log_buf << "\n6. Free-End Gap Analysis\n";
-        log_buf << "  No dangling chains or canonical nodes. Analysis skipped.\n";
+        log_buf << "\n6. Free-End Gap Analysis" << std::endl;
+        log_buf << "  No dangling chains or canonical nodes. Analysis skipped." << std::endl;
     }
 
     log_buf << "[API] Face " << face_idx
                 << " loop detection failed at attempt " << attempt << ": "
-                << res.message << "\n";
+                << res.message << std::endl;
 }
 
 inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& boundaries,TiGER::Geometry& geometry, int attempt,std::ostream* log_stream = nullptr)
@@ -444,7 +444,7 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
         if (!res.ok) {
             log_buf << "[Dedup checker First] Face " << surface_idx
                         << " loop detection FAILED: " << res.message
-                        << " -- preprocessing failed.\n";
+                        << " -- preprocessing failed." << std::endl;
             dump_loop_fail_diag(log_buf, attempt, surface_idx, surface_boundaries[surface_idx], res);
             result.check_ok = false;
             return result;
@@ -453,7 +453,7 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
         if (!TiGER::dsurf_workflow::utils::check_boundary_self_intersection(
                 geometry.surfaces_[surface_idx], surface_boundaries[surface_idx])) {
             log_buf << "[Dedup checker First] Face " << surface_idx
-                        << " boundary self-intersection check FAILED -- preprocessing failed.\n";
+                        << " boundary self-intersection check FAILED -- preprocessing failed." << std::endl;
             result.check_ok = false;
             return result;
         }
@@ -470,14 +470,14 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
         if (!res.ok) {
             log_buf << "[Dedup checker Second] Face " << i
                         << " loop detection FAILED: " << res.message
-                        << " -- preprocessing failed.\n";
+                        << " -- preprocessing failed." << std::endl;
             result.check_ok = false;
             return result;
         }
         if (!TiGER::dsurf_workflow::utils::check_boundary_self_intersection(
             geometry.surfaces_[i], surface_boundaries[i])) {
             log_buf << "[Dedup checker Second] Face " << i
-                        << " boundary self-intersection check FAILED -- preprocessing failed.\n";
+                        << " boundary self-intersection check FAILED -- preprocessing failed." << std::endl;
             result.check_ok = false;
             return result;
         }
@@ -632,14 +632,14 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
 
         auto res = TiGER::dsurf_workflow::endpoint_loop_detect::detect_loops(surface_boundaries[i]);
         if (!res.ok) {
-            log_buf << "[Dedup checker Plan A] Face " << i << " loop detection FAILED: " << res.message << " -- preprocessing failed.\n";
+            log_buf << "[Dedup checker Plan A] Face " << i << " loop detection FAILED: " << res.message << " -- preprocessing failed." << std::endl;
             dump_loop_fail_diag(log_buf, attempt, i, surface_boundaries[i], res);
             result.check_ok = false;
             return result;
         }
         if (!TiGER::dsurf_workflow::utils::check_boundary_self_intersection(
                 geometry.surfaces_[i], surface_boundaries[i])) {
-            log_buf << "[Dedup checker Plan A] Face " << i << " boundary self-intersection check FAILED -- preprocessing failed.\n";
+            log_buf << "[Dedup checker Plan A] Face " << i << " boundary self-intersection check FAILED -- preprocessing failed." << std::endl;
             result.check_ok = false;
             return result;
         }

@@ -88,26 +88,59 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // B / C / S 类：电路板、母线排、桥梁等
     // demo_samples 模型：气动外形、船体、涡轮机
     std::vector<std::string> model_sub_paths = {
-        // // --- D 类 ---
-        // "/CAD_TestSet/D_plane/D_plane.stp",
-        // "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp",
-        // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp",
-        // // --- A 类 ---
-        // "/CAD_TestSet/A_chain/chain_cf.stp", // STL缓冲区溢出。
-        // "/CAD_TestSet/A_crankcse/crankcse_cf.stp", // STL卡住。
-        // "/CAD_TestSet/A_f16/f16-retate_add_cf_only.stp", // 算了不测A类的STL了。
-        // // --- B 类 ---
-        // "/CAD_TestSet/B_circuit_board/ge.stp",// STL 卡住.
-        // // --- C 类 ---
-        // "/CAD_TestSet/C_Busbar/C_Busbar.stp" // STL 卡住
-        // // // --- S 类 ---
+        // --- demo_samples 对应模型 ---
+        // "/aerodynamic/A320/A320_Coms_cf.stp",// pass, STL pass
+        // "/aerodynamic/f6/f6_base_cf.stp",// pass,STL pass
+        // "/ship/kcs.step", // pass, STL pass
+        // "/turbo/rotor67_L/rotor67_L.stp",// pass, STL pass
+        // --- D 类 ---
+        // "/CAD_TestSet/D_plane/D_plane.stp",// pass
+        // "/CAD_TestSet/D_sphere_quarter/D_sphere_quarter.stp", // pass
+        // "/CAD_TestSet/D_cylinder_half/D_cylinder_half.stp", // pass
+        // "/CAD_TestSet/D_freesurface/D_freesurface.stp", // pass
+        // --- C 类 ---
+        // "/CAD_TestSet/C_circuit_board/Shell_Fusion.stp", // can't pass(total intersection fail), STL pass
+        // "/CAD_TestSet/C_Busbar/C_Busbar.stp", // can't pass(total intersection fail), STL hangs
+        // --- B 类 ---
+        // "/CAD_TestSet/B_circuit_board/ge.stp",// can't pass(total intersection fail), STL hangs.
+        // --- A 类 ---
+        // "/CAD_TestSet/A_sg/sg_cf.stp",// can't pass(total intersection fail), STL hangs
+        // "/CAD_TestSet/A_chain/chain_cf.stp", //  can't pass(total intersection fail), STL 缓冲区溢出.
+        // "/CAD_TestSet/A_crankcse/crankcse_cf.stp", // can't pass(surface generate fail with 4 tries), STL hangs.
+        // "/CAD_TestSet/A_f16/f16-retate_add_cf_only.stp", // can't pass(total intersection fail), STL hangs.
+        // "/CAD_TestSet/A_circuit_board/amplify_comsol.stp",// can't pass(total intersection fail), STL hangs.
+        // "/CAD_TestSet/A_engine/blades_cf.stp",// can't pass(total intersection fail), STL pass.
+        // // --- S 类 ---
+        // "/CAD_TestSet/S_circuit_board/heat13freecad0310.stp",
+        // can't pass(many surfaces generate fail), STL hang.
         // "/CAD_TestSet/S_LondonBridge/tower_box_cf.stp",
-        // // --- demo_samples 对应模型 ---
-        // "/aerodynamic/A320/A320_Coms_cf.stp",// STL 通过
-        // "/aerodynamic/f6/f6_base_cf.stp",// STL 通过
-        // "/ship/kcs.step", // STL 通过
-        // "/turbo/rotor67_L/rotor67_L.stp",// STL 通过
-        // --- 其他测试模型 ---
+        // can't pass(total intersection fail), STL hang.
+        // ---forTests---
+        // "/forTests/00562409_9689053c77353cb417c60825_step_000(1).step",
+        // DT Remesh hangs，AFT only can't pass(total intersection fail when 4th try,face generating fails when other tries), STL pass.
+        // "/forTests/00565573_2e90836174c746ebaa10ab0c_step_000(1).step",
+        // can't pass(face generating fails), STL pass.
+        // "/forTests/00565585_91727d421eecdaede101a34c_step_011.step",
+        // pass in one try with DT fallback.
+        // "/forTests/00566866_58b3799b76efa10fe62cd92e_step_091.step",
+        // pass in one try with DT fallback.
+        // "/forTests/00568043_1de250c6f04bce71cc633475_step_002(1).step",
+        // pass in second try.
+        // "/forTests/00569816_58b4bbec8115250f775a5752_step_063(1).step"
+        // pass in one try with DT fallback.
+
+        /*
+        一些发现或结论。
+        forTests目录下的模型均为常规工程中无法通过的模型，在本API下得以通过的原因，1.STL保底（通过2个）。2.DT fallback的策略（通过3个）。3.尺寸加密的策略（通过1个）
+        "/forTests/00568043_1de250c6f04bce71cc633475_step_002(1).step"是一个有代表性的模型。
+        第一次尝试total intersection fail, 通过尺寸加密1次后通过, 证明了尺寸加密对几何面相交问题的的有效性。
+        同时，加密并非绝对有利，测试发现有时加密反而导致AFT生成面失败。
+        // "/forTests/00562409_9689053c77353cb417c60825_step_000(1).step",出现了DT Remesh hang的情况，结合STL ReMesh hang频发的情况，说明Remesh大概存在问题。
+        CAD_TestSet目录下的模型则证明了该接口面对复杂模型的有限性。
+        C类以上模型基本不能通过几个，问题集中为total intersection fail，尚不知如何改进。
+        同时，STL保底只能通过少数模型（"/CAD_TestSet/A_engine/blades_cf.stp"，"/CAD_TestSet/C_circuit_board/Shell_Fusion.stp"），大量hang。
+        "/CAD_TestSet/A_chain/chain_cf.stp"出现了STL缓冲区溢出的情况，说明STL生成可能存在内存泄漏或过度内存占用的问题。
+        */
     };
 
     // 动态添加 models/forTests 目录下的所有 step 模型
@@ -130,10 +163,13 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // }
 
     TiGER::SurfaceMeshArgs params;
-    params.setmax_scale_retries(3);
+    params.setmax_scale_retries(2);
     params.setscale_factor(0.7);
     params.setuse_dt(true);
     params.setuse_dedup(true);
+    // params.setuse_stl(false);
+    // params.setinitial_scale(std::pow(0.7, 3));
+    // params.setuse_stl_only(true);
     // params.setdedup_plan(0);
 
     SurfaceMeshTestLogger logger("../test_output_");

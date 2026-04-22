@@ -25,13 +25,15 @@ public:
 
     DEFINE_SETTER(int, max_scale_retries, SurfaceMeshArgs, 3);    ///< 调小尺寸场重试次数，默认 3
     DEFINE_SETTER(double, scale_factor, SurfaceMeshArgs, 0.7);    ///< 每次缩小尺寸场的比例
+    DEFINE_SETTER(double, initial_scale, SurfaceMeshArgs, 1.0);   ///< 初始尺寸缩放因子，须 > 0，默认 1.0
 
     DEFINE_SETTER(TiGER::Geometry, geometry, SurfaceMeshArgs, TiGER::Geometry());
     DEFINE_SETTER(TiGER::SizingFunction, size_fn, SurfaceMeshArgs, TiGER::SizingFunction());
 
     // 算法开关
-    DEFINE_SETTER(bool, use_dt, SurfaceMeshArgs, false);
+    DEFINE_SETTER(bool, use_dt, SurfaceMeshArgs, true);
     DEFINE_SETTER(bool, use_stl, SurfaceMeshArgs, true);
+    DEFINE_SETTER(bool, use_stl_only, SurfaceMeshArgs, false); ///< 仅使用 STL 生成面网格，跳过 AFT 和 DT 的循环体
     DEFINE_SETTER(bool, use_dedup, SurfaceMeshArgs, false);
     DEFINE_SETTER(int, dedup_plan, SurfaceMeshArgs, 1);
 
