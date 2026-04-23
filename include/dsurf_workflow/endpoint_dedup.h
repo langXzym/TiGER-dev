@@ -346,6 +346,7 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
     result.merge_tol_used = eps;
 
     std::ostream& log_buf = log_stream ? *log_stream : std::cout;
+    log_buf << "[API] dedupe_endpoints_plan_B" << std::endl;
     // ---- 步骤 3：O(E^2) 暴力最近邻并查集 ----
     UnionFind uf(topoMap::global_count());
     int surface_idx = -1;
@@ -447,7 +448,7 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
                         << " -- preprocessing failed." << std::endl;
             dump_loop_fail_diag(log_buf, attempt, surface_idx, surface_boundaries[surface_idx], res);
             result.check_ok = false;
-            return result;
+            // return result;
         }
 
         if (!TiGER::dsurf_workflow::utils::check_boundary_self_intersection(
@@ -455,7 +456,7 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
             log_buf << "[Dedup checker First] Face " << surface_idx
                         << " boundary self-intersection check FAILED -- preprocessing failed." << std::endl;
             result.check_ok = false;
-            return result;
+            // return result;
         }
     }
 
@@ -472,14 +473,14 @@ inline DedupeResult dedupe_endpoints_plan_B(std::vector<TiGER::LineMesh>& bounda
                         << " loop detection FAILED: " << res.message
                         << " -- preprocessing failed." << std::endl;
             result.check_ok = false;
-            return result;
+            // return result;
         }
         if (!TiGER::dsurf_workflow::utils::check_boundary_self_intersection(
             geometry.surfaces_[i], surface_boundaries[i])) {
             log_buf << "[Dedup checker Second] Face " << i
                         << " boundary self-intersection check FAILED -- preprocessing failed." << std::endl;
             result.check_ok = false;
-            return result;
+            // return result;
         }
     }
     // 将合并后的坐标全部写回 原boundaries（所有）
@@ -624,6 +625,7 @@ inline DedupeResult dedupe_endpoints_plan_A(std::vector<TiGER::LineMesh>& bounda
     }
 
     std::ostream& log_buf = log_stream ? *log_stream : std::cout;
+    log_buf << "[API] dedupe_endpoints_plan_A" << std::endl;
     std::vector<std::vector<TiGER::LineMesh>> surface_boundaries(geometry.surfaces_.size());
     for(int i = 0;i < static_cast<int>(geometry.topo_surf_to_curves_.size());i ++){
         for(int curve_idx : geometry.topo_surf_to_curves_[i]){

@@ -106,7 +106,7 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
         // --- A 类 ---
         // "/CAD_TestSet/A_sg/sg_cf.stp",// can't pass(total intersection fail), STL hangs
         // "/CAD_TestSet/A_chain/chain_cf.stp", //  can't pass(total intersection fail), STL 缓冲区溢出.
-        // "/CAD_TestSet/A_crankcse/crankcse_cf.stp", // can't pass(surface generate fail with 4 tries), STL hangs.
+        "/CAD_TestSet/A_crankcse/crankcse_cf.stp", // can't pass(surface generate fail with 4 tries), STL hangs.
         // "/CAD_TestSet/A_f16/f16-retate_add_cf_only.stp", // can't pass(total intersection fail), STL hangs.
         // "/CAD_TestSet/A_circuit_board/amplify_comsol.stp",// can't pass(total intersection fail), STL hangs.
         // "/CAD_TestSet/A_engine/blades_cf.stp",// can't pass(total intersection fail), STL pass.
@@ -163,14 +163,14 @@ TEST_CASE("surface mesh smoke suite", "[surface_mesh]")
     // }
 
     TiGER::SurfaceMeshArgs params;
-    params.setmax_scale_retries(2);
+    params.setmax_scale_retries(3);
     params.setscale_factor(0.7);
     params.setuse_dt(true);
     params.setuse_dedup(true);
-    // params.setuse_stl(false);
+    params.setuse_stl(false);
     // params.setinitial_scale(std::pow(0.7, 3));
     // params.setuse_stl_only(true);
-    // params.setdedup_plan(0);
+    params.setdedup_plan(0);
 
     SurfaceMeshTestLogger logger("../test_output_");
     std::vector<std::string> models_result;
